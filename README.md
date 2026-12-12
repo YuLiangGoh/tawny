@@ -47,17 +47,13 @@ It also acts out what you do: it flies off with a push, lands with a pull and pe
 
 ## Install
 
-1. Download `Hoot.zip` from [Releases](https://github.com/YuLiangGoh/hoot/releases/latest).
-2. Unzip it and move **Hoot** to your Applications folder.
-3. Open Hoot.
+1. Download `Hoot.dmg` from [Releases](https://github.com/YuLiangGoh/hoot/releases/latest) and open it.
+2. Drag **Hoot** to **Applications**.
+3. Open Hoot from your Applications folder. The first time, macOS asks whether to open an app downloaded from the internet: choose **Open**.
 
-Hoot isn't signed with an Apple Developer ID yet, so the first time, macOS says it can't check Hoot for malicious software and won't open it. To open it anyway:
+The owl appears in the menu bar, which is where Hoot lives rather than in the Dock. You can now eject the disk image and delete the download.
 
-1. Choose **Done** in that message.
-2. Open **System Settings → Privacy & Security**, scroll down to "Hoot was blocked to protect your Mac", and choose **Open Anyway**.
-3. Confirm with your password or Touch ID, then choose **Open**.
-
-You only do this once. If you'd rather use Terminal: `xattr -dr com.apple.quarantine /Applications/Hoot.app`.
+Hoot is signed with an Apple Developer ID and notarized, which means Apple has checked it for malicious software.
 
 You can also [build Hoot from source](#development).
 
@@ -130,7 +126,7 @@ Hoot fetches every 15 minutes unless you change it, and can tell you when there 
 
 ## Updates
 
-Hoot checks [Releases](https://github.com/YuLiangGoh/hoot/releases) once a day and tells you when there's a new version, in Settings → General and in the owl's menu. To update, download the new version and replace Hoot in your Applications folder. You can turn the check off in Settings → General.
+Hoot checks [Releases](https://github.com/YuLiangGoh/hoot/releases) once a day and tells you when there's a new version, in Settings → General and in the owl's menu. To update, quit Hoot, download the new version, drag it to Applications and choose **Replace**. You can turn the check off in Settings → General.
 
 ## Privacy
 
@@ -147,29 +143,28 @@ Your repository list and settings are stored in `~/Library/Application Support/H
 
 ## Development
 
-Requirements: Xcode 16+, [XcodeGen](https://github.com/yonaskolb/XcodeGen), SwiftLint, SwiftFormat.
+To run Hoot from source you need Xcode 16 or later, and a few tools from Homebrew. No Apple Developer account is needed.
 
 ```sh
 brew install xcodegen swiftlint swiftformat
-make run      # generate the Xcode project, build, and launch Hoot
-make test     # unit tests (real git, temp repos)
-make uitest   # UI tests that drive the real app
-make lint     # SwiftLint --strict + SwiftFormat check + generated tokens are current
-make tokens   # regenerate design tokens from design/tokens.json
-make banner   # redraw the README banners from the app's own owl (scripts/banner)
-make icon     # redraw the app icon from the app's own owl (scripts/app-icon)
-make gallery  # open the debug design gallery (every component, Light and Dark)
-make demo     # open the popover with fixture repositories (SCENARIO=mixed|clean|empty|loading|edge|stress|groups|graph|merge)
-make release  # build build/Hoot.zip: universal, ad-hoc signed unless you set SIGN_IDENTITY (scripts/package-release.sh)
+git clone https://github.com/YuLiangGoh/hoot.git
+cd hoot
+make run      # build Hoot and open it
 ```
 
-The pictures of the app in `screenshots/` come from `ScreenshotUITests`, attached to its test results. They're taken over a plain backdrop, so nothing else on your Mac shows. `owl.gif` is written by `OwlActivityTests` when `HOOT_SNAPSHOT_DIR` is set.
+Other useful commands:
+
+```sh
+make demo     # open Hoot with made-up repositories, so yours aren't touched
+make test     # unit tests (real git, temporary repositories)
+make uitest   # UI tests that drive the real app
+make lint     # check style, as CI does
+make format   # fix formatting
+```
 
 `Hoot.xcodeproj` is generated from `project.yml` and isn't committed. Run `make project` after changing `project.yml` or adding files.
 
-Branches: `main` holds releases; work happens on `develop`.
-
-To release: set `MARKETING_VERSION` (and bump `CURRENT_PROJECT_VERSION`) in `project.yml`, merge to `main`, and push a tag such as `v0.1.3`. The Release workflow builds Hoot.zip and attaches it to a draft release; write the notes and publish it. Hoot's update check compares the tag with its own version.
+Pull requests are welcome: branch from `develop` and open them against `develop`.
 
 ## Licence
 
