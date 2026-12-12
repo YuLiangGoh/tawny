@@ -1,5 +1,5 @@
-// Draws the background of the download's window (Hoot.dmg): the owl on its branch, between Hoot on the
-// left and the Applications folder on the right. The owl is the app's own drawing (HootDesign's
+// Draws the background of the download's window (Tawny.dmg): the owl on its branch, between Tawny on the
+// left and the Applications folder on the right. The owl is the app's own drawing (TawnyDesign's
 // OwlDrawing.swift, compiled in by `make dmg-background`).
 //
 //   gen-dmg-background [output folder]   (default: scripts/dmg)
@@ -56,7 +56,7 @@ func render(scale: CGFloat) -> CGImage {
     // Finder writes names in black or white, depending on the Mac's appearance. This blue is as far
     // from one as from the other, so both can be read.
     context.setFillColor(rgb(0x5A7AB8))
-    for (icon, width) in zip(icons, [64.0, 104.0]) {
+    for (icon, width) in zip(icons, [70.0, 104.0]) {
         let label = CGRect(x: icon.x - width / 2, y: labelY - 11, width: width, height: 22)
         context.addPath(CGPath(roundedRect: label, cornerWidth: 11, cornerHeight: 11, transform: nil))
         context.fillPath()
@@ -66,7 +66,7 @@ func render(scale: CGFloat) -> CGImage {
     let system = NSFont.systemFont(ofSize: 24, weight: .semibold)
     let rounded = system.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 24) } ?? system
     let title = NSAttributedString(
-        string: "Drag Hoot to Applications", attributes: [.font: rounded, .foregroundColor: NSColor(cgColor: ink)!]
+        string: "Drag Tawny to Applications", attributes: [.font: rounded, .foregroundColor: NSColor(cgColor: ink)!]
     )
     title.draw(at: CGPoint(x: (size.width - title.size().width) / 2, y: 44))
     NSGraphicsContext.current = nil

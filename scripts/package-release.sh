@@ -1,9 +1,9 @@
 #!/bin/bash
-# Signs Hoot.app and puts it in a disk image for a GitHub release. `make release` runs it after the build.
+# Signs Tawny.app and puts it in a disk image for a GitHub release. `make release` runs it after the build.
 #
-# Usage: scripts/package-release.sh path/to/Hoot.app path/to/Hoot.dmg   (from the repository's root)
+# Usage: scripts/package-release.sh path/to/Tawny.app path/to/Tawny.dmg   (from the repository's root)
 #
-# Nothing set               ad-hoc signed, so anyone can build Hoot from source
+# Nothing set               ad-hoc signed, so anyone can build Tawny from source
 # SIGN_IDENTITY             a Developer ID Application certificate in your keychain (its name or SHA-1)
 # SIGN_IDENTITY and all of  both also notarized by Apple, with the tickets stapled to them
 #   NOTARY_KEY_PATH         the App Store Connect API key file (AuthKey_XXXX.p8)
@@ -13,7 +13,7 @@ set -euo pipefail
 
 app=$1
 dmg=$2
-entitlements=Hoot/Hoot.entitlements
+entitlements=Tawny/Tawny.entitlements
 identity=${SIGN_IDENTITY:--}
 key=${NOTARY_KEY_PATH:-}
 key_id=${NOTARY_KEY_ID:-}
@@ -49,7 +49,7 @@ make_dmg() {
     "$work/venv/bin/pip" install --quiet --disable-pip-version-check --require-hashes --only-binary :all: \
         -r scripts/dmg/requirements.txt
     rm -f "$dmg"
-    "$work/venv/bin/dmgbuild" -s scripts/dmg/settings.py -D app="$app" Hoot "$dmg" >/dev/null
+    "$work/venv/bin/dmgbuild" -s scripts/dmg/settings.py -D app="$app" Tawny "$dmg" >/dev/null
 }
 
 # Half a setup must not quietly produce a build that isn't notarized.
@@ -74,8 +74,8 @@ codesign --verify --deep --strict "$app"
 
 # The app gets its own ticket, so it opens without a connection once it's out of the disk image.
 if [ "$notarize" = yes ]; then
-    ditto -c -k --sequesterRsrc --keepParent "$app" "$work/Hoot.zip"
-    notarize "$work/Hoot.zip"
+    ditto -c -k --sequesterRsrc --keepParent "$app" "$work/Tawny.zip"
+    notarize "$work/Tawny.zip"
     xcrun stapler staple "$app"
     xcrun stapler validate "$app"
     spctl --assess --type execute --verbose=2 "$app"
@@ -98,4 +98,4 @@ else
     kind="ad-hoc signed"
 fi
 
-echo "$dmg: Hoot $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist"), $kind"
+echo "$dmg: Tawny $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist"), $kind"

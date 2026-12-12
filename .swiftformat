@@ -6,4 +6,4 @@
 --commas always
 --stripunusedargs closure-only
 --header ignore
---exclude Packages/HootKit/.build,Packages/HootKit/Sources/HootDesign/Generated
+--exclude Packages/TawnyKit/.build,Packages/TawnyKit/Sources/TawnyDesign/Generated

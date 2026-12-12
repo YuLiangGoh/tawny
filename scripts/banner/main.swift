@@ -1,5 +1,5 @@
-// Draws the README's banners and GitHub's social preview: Hoot's name beside the owl, whose branch
-// grows out of a commit graph. The owl is the app's own drawing (HootDesign's OwlDrawing.swift,
+// Draws the README's banners and GitHub's social preview: Tawny's name beside the owl, whose branch
+// grows out of a commit graph. The owl is the app's own drawing (TawnyDesign's OwlDrawing.swift,
 // compiled in by `make banner`).
 //
 //   make banner
@@ -149,15 +149,18 @@ func drawText(_ theme: Theme, baseline: CGFloat, in context: CGContext) {
         let system = NSFont.systemFont(ofSize: size, weight: weight)
         return system.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: size) } ?? system
     }
-    let title = NSAttributedString(string: "Hoot", attributes: [
+    let title = NSMutableAttributedString(string: "Tawny", attributes: [
         .font: font(132, .bold), .foregroundColor: NSColor(cgColor: theme.title)!, .kern: -3,
     ])
+    title.append(NSAttributedString(string: " for Git", attributes: [
+        .font: font(54, .semibold), .foregroundColor: NSColor(cgColor: theme.tagline)!,
+    ]))
     let tagline = NSAttributedString(string: "All your Git repositories,\nin the menu bar.", attributes: [
         .font: font(32, .medium), .foregroundColor: NSColor(cgColor: theme.tagline)!,
     ])
     let bottom = baseline - 52
     tagline.draw(at: CGPoint(x: 92, y: bottom - tagline.size().height))
-    title.draw(at: CGPoint(x: 84, y: bottom - tagline.size().height - title.size().height + 12))
+    title.draw(at: CGPoint(x: 84, y: bottom - tagline.size().height - title.size().height - 14))
 }
 
 let banner = CGSize(width: 1280, height: 480)

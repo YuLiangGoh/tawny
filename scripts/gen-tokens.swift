@@ -1,7 +1,7 @@
 #!/usr/bin/env swift
-// Turns design/tokens.json (Claude Design output) into Swift for HootDesign.
+// Turns design/tokens.json (Claude Design output) into Swift for TawnyDesign.
 //
-//   swift scripts/gen-tokens.swift           writes Packages/HootKit/Sources/HootDesign/Generated/Tokens.swift
+//   swift scripts/gen-tokens.swift           writes Packages/TawnyKit/Sources/TawnyDesign/Generated/Tokens.swift
 //   swift scripts/gen-tokens.swift --check   exits 1 if that file is out of date (CI)
 //
 // Re-run whenever the design's tokens change. Never edit the generated file by hand.
@@ -10,7 +10,7 @@ import Foundation
 
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
 let input = root.appendingPathComponent("design/tokens.json")
-let output = root.appendingPathComponent("Packages/HootKit/Sources/HootDesign/Generated/Tokens.swift")
+let output = root.appendingPathComponent("Packages/TawnyKit/Sources/TawnyDesign/Generated/Tokens.swift")
 
 struct GeneratorError: Error, CustomStringConvertible {
     let description: String
@@ -87,7 +87,7 @@ func doc(_ usage: Any?, indent: String = "    ") -> String {
 // MARK: - Increase Contrast
 
 //
-// The design defines Light and Dark only. Under Increase Contrast Hoot derives:
+// The design defines Light and Dark only. Under Increase Contrast Tawny derives:
 // - translucent tokens (separators, borders, washes, tints) double their opacity, up to opaque;
 // - text-tertiary takes text-secondary's value, so placeholders and hollow dots stay readable.
 
@@ -128,13 +128,13 @@ func generate() throws -> String {
         let value = token["value"] as! [String: String]
         parsed[name] = try ["light": parseColor(value["light"]!), "dark": parseColor(value["dark"]!)]
     }
-    out += "\n/// Raw colour values. Views use `HootColor`; tests and AppKit code can read these.\npublic enum HootPalette {\n"
+    out += "\n/// Raw colour values. Views use `TawnyColor`; tests and AppKit code can read these.\npublic enum TawnyPalette {\n"
     for token in colorTokens {
         let name = token["name"] as! String
         let light = parsed[name]!["light"]!, dark = parsed[name]!["dark"]!
         out += doc(token["usage"])
         out += """
-            public static let \(identifier(name)) = HootColorToken(
+            public static let \(identifier(name)) = TawnyColorToken(
                 name: "\(name)",
                 light: \(light.swift),
                 dark: \(dark.swift),
@@ -144,23 +144,23 @@ func generate() throws -> String {
 
         """
     }
-    out += "    public static let all: [HootColorToken] = [\n"
+    out += "    public static let all: [TawnyColorToken] = [\n"
     out += colorTokens.map { "        \(identifier($0["name"] as! String)),\n" }.joined()
     out += "    ]\n}\n"
 
-    out += "\npublic extension HootColor {\n"
+    out += "\npublic extension TawnyColor {\n"
     for token in colorTokens {
         let name = identifier(token["name"] as! String)
         out += doc(token["usage"])
-        out += "    static let \(name) = HootPalette.\(name).color\n"
+        out += "    static let \(name) = TawnyPalette.\(name).color\n"
     }
     out += "}\n"
 
     // Spacing, radius, size
     for (group, typeName, prefix, title) in [
-        ("spacing", "HootSpace", "space-", "Spacing"),
-        ("radius", "HootRadius", "radius-", "Corner radii"),
-        ("size", "HootSize", "", "Sizes"),
+        ("spacing", "TawnySpace", "space-", "Spacing"),
+        ("radius", "TawnyRadius", "radius-", "Corner radii"),
+        ("size", "TawnySize", "", "Sizes"),
     ] {
         out += "\n/// \(title).\npublic enum \(typeName) {\n"
         for token in tokens(group) {
@@ -175,13 +175,13 @@ func generate() throws -> String {
     // Type
     let type = json["type"] as! [String: Any]
     out += "\n/// Text styles. SF Pro for interface text, SF Mono only for aligned numbers and technical identifiers.\n"
-    out += "public enum HootType {\n"
+    out += "public enum TawnyType {\n"
     for group in type["groups"] as! [[String: Any]] {
         let design = (group["family"] as? String) == "mono" ? "monospaced" : "default"
         for style in group["styles"] as! [[String: Any]] {
             let name = style["name"] as! String
             out += doc(style["usage"])
-            out += "    public static let \(identifier(name, droppingPrefix: "type-")) = HootTextStyle("
+            out += "    public static let \(identifier(name, droppingPrefix: "type-")) = TawnyTextStyle("
             try out += "size: \(format(parsePixels(style["fontSize"] as! String))), "
             try out += "lineHeight: \(format(parsePixels(style["lineHeight"] as! String))), "
             out += "weight: \(style["fontWeight"] as! Int), design: .\(design))\n"
@@ -190,17 +190,17 @@ func generate() throws -> String {
     out += "}\n"
 
     // Shadows
-    out += "\n/// Shadows. Only these three exist: no other shadows in the app.\npublic enum HootShadow {\n"
+    out += "\n/// Shadows. Only these three exist: no other shadows in the app.\npublic enum TawnyShadow {\n"
     for token in tokens("shadow") {
         let name = token["name"] as! String
         let value = token["value"] as! [String: String]
         let layers = { (theme: String) throws -> String in
             try parseShadow(value[theme]!).map {
-                "HootShadowLayer(x: \(format($0.x)), y: \(format($0.y)), blur: \(format($0.blur)), color: \($0.color.swift))"
+                "TawnyShadowLayer(x: \(format($0.x)), y: \(format($0.y)), blur: \(format($0.blur)), color: \($0.color.swift))"
             }.joined(separator: ", ")
         }
         out += doc(token["usage"])
-        out += "    public static let \(identifier(name, droppingPrefix: "shadow-")) = HootShadowToken(\n"
+        out += "    public static let \(identifier(name, droppingPrefix: "shadow-")) = TawnyShadowToken(\n"
         try out += "        light: [\(layers("light"))],\n"
         try out += "        dark: [\(layers("dark"))]\n"
         out += "    )\n"

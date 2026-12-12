@@ -1,10 +1,10 @@
 included:
-  - Hoot
-  - Packages/HootKit/Sources
-  - Packages/HootKit/Tests
+  - Tawny
+  - Packages/TawnyKit/Sources
+  - Packages/TawnyKit/Tests
 excluded:
-  - Packages/HootKit/.build
-  - Packages/HootKit/Sources/HootDesign/Generated  # written by scripts/gen-tokens.swift
+  - Packages/TawnyKit/.build
+  - Packages/TawnyKit/Sources/TawnyDesign/Generated  # written by scripts/gen-tokens.swift
 disabled_rules:
   - todo                 # TODO(Phase n) markers are intentional while building in phases
   - trailing_comma       # SwiftFormat owns comma style

@@ -1,8 +1,8 @@
-// Draws Hoot's app icon: the owl on its Git branch, in colour, on a rounded square. The owl is the
-// app's own drawing (HootDesign's OwlDrawing.swift, compiled in by `make icon`), so the two can't differ.
+// Draws Tawny's app icon: the owl on its Git branch, in colour, on a rounded square. The owl is the
+// app's own drawing (TawnyDesign's OwlDrawing.swift, compiled in by `make icon`), so the two can't differ.
 //
 //   make icon
-//   gen-app-icon [output folder] [day|night]   (default: Hoot/Assets.xcassets/AppIcon.appiconset day)
+//   gen-app-icon [output folder] [day|night]   (default: Tawny/Assets.xcassets/AppIcon.appiconset day)
 //
 // Writes icon_16.png … icon_1024.png; Contents.json maps them to the macOS icon sizes.
 
@@ -10,7 +10,7 @@ import AppKit
 import CoreGraphics
 
 let arguments = CommandLine.arguments.dropFirst()
-let output = arguments.first ?? "Hoot/Assets.xcassets/AppIcon.appiconset"
+let output = arguments.first ?? "Tawny/Assets.xcassets/AppIcon.appiconset"
 let isNight = arguments.dropFirst().first == "night"
 let sizes = [16, 32, 64, 128, 256, 512, 1024]
 

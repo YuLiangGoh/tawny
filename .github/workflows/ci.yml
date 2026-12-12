@@ -32,7 +32,7 @@ jobs:
       - name: Toolchain
         run: xcodebuild -version && swift --version && git --version
       - name: Package tests
-        run: swift test --package-path Packages/HootKit
+        run: swift test --package-path Packages/TawnyKit
 
   build:
     runs-on: macos-latest

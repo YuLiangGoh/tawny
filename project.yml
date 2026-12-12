@@ -1,6 +1,6 @@
-# Generates Hoot.xcodeproj. Run `make project` (or `xcodegen generate`) after changing this file.
+# Generates Tawny.xcodeproj. Run `make project` (or `xcodegen generate`) after changing this file.
 # The generated .xcodeproj is not committed.
-name: Hoot
+name: Tawny
 options:
   bundleIdPrefix: com.zech
   deploymentTarget:
@@ -15,27 +15,27 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     DEAD_CODE_STRIPPING: YES
 packages:
-  HootKit:
-    path: Packages/HootKit
+  TawnyKit:
+    path: Packages/TawnyKit
 targets:
-  Hoot:
+  Tawny:
     type: application
     platform: macOS
     sources:
-      - path: Hoot
+      - path: Tawny
     dependencies:
-      - package: HootKit
-        product: HootGit
-      - package: HootKit
-        product: HootCore
-      - package: HootKit
-        product: HootDesign
-      - package: HootKit
-        product: HootFeatures
+      - package: TawnyKit
+        product: TawnyGit
+      - package: TawnyKit
+        product: TawnyCore
+      - package: TawnyKit
+        product: TawnyDesign
+      - package: TawnyKit
+        product: TawnyFeatures
     info:
-      path: Hoot/Info.plist
+      path: Tawny/Info.plist
       properties:
-        CFBundleDisplayName: Hoot
+        CFBundleDisplayName: Tawny
         # The version comes from MARKETING_VERSION and CURRENT_PROJECT_VERSION above.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -43,39 +43,39 @@ targets:
         LSApplicationCategoryType: public.app-category.developer-tools
         NSHumanReadableCopyright: ""
     entitlements:
-      path: Hoot/Hoot.entitlements
+      path: Tawny/Tawny.entitlements
       properties:
         com.apple.security.app-sandbox: false # needs arbitrary repo paths and the user's SSH/credential setup
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.zech.hoot
-        PRODUCT_NAME: Hoot
+        PRODUCT_BUNDLE_IDENTIFIER: com.zech.tawny
+        PRODUCT_NAME: Tawny
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "-" # ad-hoc; releases are signed by scripts/package-release.sh
         COMBINE_HIDPI_IMAGES: YES
-  HootUITests:
+  TawnyUITests:
     type: bundle.ui-testing
     platform: macOS
     sources:
-      - path: HootUITests
+      - path: TawnyUITests
     dependencies:
-      - target: Hoot
+      - target: Tawny
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.zech.hoot.uitests
-        TEST_TARGET_NAME: Hoot
+        PRODUCT_BUNDLE_IDENTIFIER: com.zech.tawny.uitests
+        TEST_TARGET_NAME: Tawny
         CODE_SIGN_IDENTITY: "-"
         GENERATE_INFOPLIST_FILE: YES
 schemes:
-  Hoot:
+  Tawny:
     build:
       targets:
-        Hoot: all
+        Tawny: all
     test:
       targets:
-        - HootUITests
+        - TawnyUITests
     run:
       config: Debug
     archive:
