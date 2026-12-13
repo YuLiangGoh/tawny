@@ -123,6 +123,8 @@ final class SidePanelUITests: XCTestCase {
 
         openReadme()
         XCTAssertTrue(line("Removed, line 1: # track-api").exists)
+        let firstLine = line("Removed, line 1: # track-api").frame.minY - diffPanel.frame.minY
+        XCTAssertLessThan(firstLine, 120, "a short diff starts at the top, not in the middle")
         XCTAssertTrue(line("Added, line 1: edited 0").exists)
         XCTAssertTrue(line("Added, line 2: more").exists)
         XCTAssertTrue(readme.isSelected, "the file's row shows it's the one in the panel")

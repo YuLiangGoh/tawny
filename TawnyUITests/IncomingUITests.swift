@@ -82,10 +82,7 @@ final class IncomingUITests: XCTestCase {
         XCTAssertTrue(second.waitForExistence(timeout: 5))
         tap(second)
         XCTAssertTrue(element("commit-subject").waitForExistence(timeout: 5))
-        XCTAssertTrue(
-            (element("commit-subject").value as? String ?? element("commit-subject").label)
-                .contains("Teammate change 2")
-        )
+        waitForLabel(element("commit-subject"), "Teammate change 2", timeout: 5)
 
         // History shows incoming commits above the upstream marker and opens detail.
         tap(app.buttons["History"])
@@ -100,10 +97,7 @@ final class IncomingUITests: XCTestCase {
         XCTAssertTrue(third.waitForExistence(timeout: 5))
         tap(third)
         XCTAssertTrue(element("commit-subject").waitForExistence(timeout: 5))
-        XCTAssertTrue(
-            (element("commit-subject").value as? String ?? element("commit-subject").label)
-                .contains("Teammate change 3")
-        )
+        waitForLabel(element("commit-subject"), "Teammate change 3", timeout: 5)
 
         // Pulling removes the incoming block and moves the pulled commit into the regular list.
         tap(element("pull-button"))

@@ -197,6 +197,7 @@ public struct StashDiffView: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Stash diff")
             }
+            .startsAtTop()
         }
     }
 
