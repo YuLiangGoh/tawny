@@ -47,6 +47,14 @@ It also acts out what you do: it flies off with a push, lands with a pull and pe
 
 ## Install
 
+With [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask yulianggoh/tap/tawny
+```
+
+Or from the disk image:
+
 1. Download `Tawny.dmg` from [Releases](https://github.com/YuLiangGoh/tawny/releases/latest) and open it.
 2. Drag **Tawny** to **Applications**.
 3. Open Tawny from your Applications folder. The first time, macOS asks whether to open an app downloaded from the internet: choose **Open**.
@@ -126,7 +134,7 @@ Tawny fetches every 15 minutes unless you change it, and can tell you when there
 
 ## Updates
 
-Tawny checks [Releases](https://github.com/YuLiangGoh/tawny/releases) once a day and tells you when there's a new version, in Settings → General and in the owl's menu. To update, quit Tawny, download the new version, drag it to Applications and choose **Replace**. You can turn the check off in Settings → General.
+Tawny checks [Releases](https://github.com/YuLiangGoh/tawny/releases) once a day and tells you when there's a new version, in Settings → General and in the owl's menu. To update, quit Tawny, download the new version, drag it to Applications and choose **Replace**. If you installed it with Homebrew, run `brew upgrade --cask tawny` instead. You can turn the check off in Settings → General.
 
 ## Privacy
 
