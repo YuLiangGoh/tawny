@@ -1,0 +1,59 @@
+name: Homebrew
+
+# Publishing a release points the cask in YuLiangGoh/homebrew-tap at it. A draft doesn't: its disk
+# image can't be downloaded yet. Run it by hand with a tag to try again.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: A published release, such as v1.0.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency: homebrew
+
+jobs:
+  tap:
+    if: ${{ !github.event.release.prerelease }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that it's the latest release
+        id: release
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$TAG" = "$latest" ]; then
+            echo "latest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::$TAG isn't the latest release ($latest), so the cask stays as it is."
+          fi
+      - name: Check out the tap
+        if: steps.release.outputs.latest
+        uses: actions/checkout@v4
+        with:
+          repository: YuLiangGoh/homebrew-tap
+          # A deploy key that can write to the tap and nothing else.
+          ssh-key: ${{ secrets.HOMEBREW_TAP_KEY }}
+          path: tap
+      - name: Update the cask
+        if: steps.release.outputs.latest
+        run: |
+          gh release download "$TAG" --pattern Tawny.dmg --dir "$RUNNER_TEMP"
+          scripts/update-homebrew-tap.sh "${TAG#v}" "$RUNNER_TEMP/Tawny.dmg" tap/Casks/tawny.rb
+          cd tap
+          if git diff --quiet; then
+            echo "::notice::The cask is already at $TAG."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "feat(tawny): update to ${TAG#v}"
+          git push
