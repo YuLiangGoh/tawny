@@ -16,11 +16,11 @@ extension XCUIApplication {
 
 @MainActor
 extension XCUIAccessibilityAuditIssue {
-    /// Something macOS draws, not Tawny: the Touch Bar itself, which has no description, and the
+    /// Something macOS draws, not Tawny: the Touch Bar and its emoji button, and the
     /// 14-point group inside a window's close, minimise and zoom buttons (macOS 26).
     var isAboutMacOS: Bool {
         guard let element else { return false }
-        if element.elementType == .touchBar { return true }
+        if element.elementType == .touchBar || element.label == "emoji & symbols" { return true }
         return auditType == .parentChild && element.elementType == .group
             && element.label.isEmpty && element.identifier.isEmpty
             && element.frame.size == CGSize(width: 14, height: 14)

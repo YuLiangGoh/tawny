@@ -253,10 +253,11 @@ final class EdgeStateUITests: XCTestCase {
         wait(for: [expectation(for: predicate, evaluatedWith: element)], timeout: timeout)
     }
 
-    /// Waits for text anywhere in the popover.
+    /// Waits for text anywhere in the popover. Only looks at static texts: asking every element for its
+    /// value never finished on macOS 26.
     private func waitForText(_ value: String, timeout: TimeInterval = 20) {
         let predicate = NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", value, value)
-        let match = app.dialogs["tawny-popover"].descendants(matching: .any).matching(predicate).firstMatch
+        let match = app.dialogs["tawny-popover"].staticTexts.matching(predicate).firstMatch
         XCTAssertTrue(match.waitForExistence(timeout: timeout), "“\(value)” appears")
     }
 

@@ -35,5 +35,17 @@ if [ "${2:-}" = "--list" ]; then
   exit 0
 fi
 
+# If the app stops answering a test, say what it was doing.
+mkdir -p build
+log="build/uitest-$1.log"
+: > "$log"
+(
+  until grep -qE "Checking existence of .*\(retry 1\)$" "$log"; do sleep 2; done
+  echo "=== Tawny isn't answering. What it's doing:"
+  sudo -n sample Tawny 3 -mayDie 2>/dev/null | sed -n '/Call graph/,/Total number/p' | head -150
+) &
+watcher=$!
+trap 'kill "$watcher" 2>/dev/null || true' EXIT
+
 xcodebuild -project Tawny.xcodeproj -scheme Tawny -destination 'platform=macOS' -derivedDataPath build \
-  -resultBundlePath "build/uitest-$1.xcresult" "${args[@]}" test
+  -resultBundlePath "build/uitest-$1.xcresult" "${args[@]}" test 2>&1 | tee "$log"
