@@ -120,8 +120,7 @@ struct CommitMessagesPane: View {
         } footer: {
             Text("""
             Uses \(ClaudeCommitMessageProvider.model) with your own key, billed to your Anthropic account. \
-            The key is kept in your Keychain. Until Tawny is signed with a Developer ID, macOS may ask once \
-            after each update whether Tawny may read it.
+            The key is kept in your Keychain.
             """)
             .foregroundStyle(TawnyColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)

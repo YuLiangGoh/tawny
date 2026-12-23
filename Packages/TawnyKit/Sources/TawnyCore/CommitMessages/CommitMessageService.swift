@@ -3,9 +3,9 @@ import Observation
 
 /// Who writes commit message suggestions, and the Claude key (Phase 23).
 ///
-/// The key is in the Keychain. Until Tawny has a Developer ID, macOS asks after each update whether
-/// Tawny may read it (the Phase 20 spike), so it's read at most once per launch, and only when a
-/// suggestion needs it.
+/// The key is in the Keychain. macOS asks whether Tawny may read it when the build is signed
+/// differently from the one that saved it (local builds are, releases aren't), so it's read at most
+/// once per launch, and only when a suggestion needs it.
 @MainActor
 @Observable
 public final class CommitMessageService {

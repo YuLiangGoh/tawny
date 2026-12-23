@@ -62,9 +62,8 @@ struct AccountsPane: View {
                 }
 
                 Text("""
-                Click an account for its token, Test Connection and SSH. Tokens are kept in your Keychain; until Tawny is \
-                signed with a Developer ID, macOS asks again after each update before Tawny can read them. Signing in \
-                with gh or glab avoids that.
+                Click an account for its token, Test Connection and SSH. Tokens are kept in your Keychain. If you’re \
+                signed in with gh or glab, you don’t need one.
                 """)
                 .font(.callout)
                 .foregroundStyle(TawnyColor.textSecondary)

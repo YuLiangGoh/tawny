@@ -14,9 +14,9 @@ public protocol TokenStore: Sendable {
 /// Tokens in the login Keychain, one generic password per host. Those saved before accounts
 /// existed, under github.com and gitlab.com, are found the same way.
 ///
-/// Until Tawny has a Developer ID, every update is signed differently, and macOS asks once per
-/// update whether Tawny may read the item it saved (the Phase 20 spike). So the token is read at most
-/// once per launch, and only when a host's status is on and its command-line tool isn't signed in.
+/// macOS asks whether Tawny may read an item when the build is signed differently from the one that
+/// saved it (local builds are, releases aren't). So the token is read at most once per launch, and
+/// only when a host's status is on and its command-line tool isn't signed in.
 public struct KeychainTokenStore: TokenStore {
     public static let service = "com.zech.tawny.forge-token"
     /// The Claude API key for commit message suggestions (Phase 23), under the account "api.anthropic.com".
