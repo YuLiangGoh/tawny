@@ -58,6 +58,7 @@ public extension PopoverModel {
         isCreatingBranch = false
         newBranchName = ""
         createBranchError = nil
+        deleteBranchError = nil
         focus = .branchSearch(id)
         branchSearchFocusRequests += 1
         Task { await loadBranches(id) }
@@ -70,6 +71,7 @@ public extension PopoverModel {
         isCreatingBranch = false
         newBranchName = ""
         createBranchError = nil
+        deleteBranchError = nil
         if returningFocus, let closedID {
             focus = .row(closedID)
         }
@@ -132,6 +134,43 @@ public extension PopoverModel {
 
     func dismissSwitchError(_ id: UUID) {
         switchErrors[id] = nil
+    }
+
+    /// Local branches other than the current one. Branches on the remote are left alone.
+    func canDeleteBranch(_ branch: Branch, in item: RepoItem) -> Bool {
+        !branch.isRemote && !branch.isCurrent && canStart(item)
+    }
+
+    /// Delete Branch…: after confirming, deletes a merged local branch. The switcher stays open, so
+    /// several can be tidied up in a row.
+    func deleteBranch(_ id: UUID, _ branch: Branch) {
+        guard let before = item(id), canDeleteBranch(branch, in: before) else { return }
+        Task {
+            guard let store, let host, await host.confirmDeleteBranch(name: branch.name),
+                  let item = item(id), canStart(item) else { return }
+            deleteBranchError = nil
+            pending[id] = PendingAction(.deleteBranch)
+            defer { pending[id] = nil }
+            do throws(GitError) {
+                let tip = try await store.deleteBranch(id, branch)
+                await loadBranches(id)
+                showFooter("Deleted \(branch.name) (was \(tip)).", isSuccess: true)
+            } catch {
+                guard error.kind != .cancelled else { return }
+                await loadBranches(id)
+                if openBranchSwitcherID == id {
+                    deleteBranchError = SwitchFailure(target: branch, error: error)
+                }
+            }
+            if openBranchSwitcherID == id {
+                focus = .branchSearch(id)
+                branchSearchFocusRequests += 1
+            }
+        }
+    }
+
+    func dismissDeleteBranchError() {
+        deleteBranchError = nil
     }
 
     func openNewBranchForm(_ id: UUID) {

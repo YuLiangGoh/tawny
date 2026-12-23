@@ -20,7 +20,7 @@ struct CommitActions: View {
         let busy = item.snapshot.busyAction?.progressLabel
         HStack(spacing: TawnySpace.s6) {
             SyncButtons(model: model, item: item, prominentOnly: true)
-            RepoActionsMenu(model: model, item: item)
+            MoreOrCancel(model: model, item: item)
             Spacer(minLength: 0)
             if Self.canPush(item) {
                 TawnyButton("Commit", loadingTitle: pending == .action(.commit) ? "Committing…" : nil, loadingActivity: .commit) {
@@ -95,6 +95,20 @@ struct SyncButtons: View {
     }
 }
 
+/// The More menu, or Cancel while an action you started runs. Background fetches keep the menu.
+struct MoreOrCancel: View {
+    let model: PopoverModel
+    let item: RepoItem
+
+    var body: some View {
+        if model.pending[item.id] != nil, let action = model.cancellableAction(item) {
+            CancelButton(model: model, item: item, action: action)
+        } else {
+            RepoActionsMenu(model: model, item: item)
+        }
+    }
+}
+
 /// Fetch, Pull and Push, so they stay in reach without crowding the commit actions (spec 6.5).
 struct RepoActionsMenu: View {
     let model: PopoverModel
@@ -122,6 +136,8 @@ struct RepoActionsMenu: View {
                 Button("Use SSH for Pushing and Pulling…", systemImage: "key") { model.openSSHSetup(id) }
             }
             Divider()
+            Button("Undo Last Commit…", systemImage: "arrow.uturn.backward") { model.undoLastCommit(id) }
+                .disabled(!model.canUndoCommit(item))
             Button("Stash Changes…", systemImage: "archivebox") {
                 model.stashChanges(id)
             }
@@ -178,7 +194,7 @@ struct NoChanges: View {
                         .help("Push \(branch.head ?? "this branch") and track it on the remote")
                         .accessibilityIdentifier("publish-button")
                 }
-                RepoActionsMenu(model: model, item: item)
+                MoreOrCancel(model: model, item: item)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

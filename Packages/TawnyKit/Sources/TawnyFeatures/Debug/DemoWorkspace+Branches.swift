@@ -29,5 +29,13 @@
             try await git(["stash", "push", "--include-untracked", "-m", "Draft runbook notes"], in: repo)
             return repo
         }
+
+        /// `-TawnyDemoSlowHook YES`: committing in the first repository takes 30 seconds, for trying Cancel.
+        static func addSlowHookIfAsked(to repositories: [URL]) throws {
+            guard UserDefaults.standard.bool(forKey: "TawnyDemoSlowHook"), let repo = repositories.first else { return }
+            let hook = repo.appendingPathComponent(".git/hooks/pre-commit")
+            try "#!/bin/sh\nsleep 30\n".write(to: hook, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: hook.path)
+        }
     }
 #endif

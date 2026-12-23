@@ -129,6 +129,11 @@ public final class AppSettings {
         didSet { save(notifiesAboutNewCommits, Keys.notifications, .notifications) }
     }
 
+    /// Notify when the current branch's pull request starts failing its checks. Off by default.
+    public var notifiesAboutFailedChecks: Bool {
+        didSet { save(notifiesAboutFailedChecks, Keys.failedChecks, .notifications) }
+    }
+
     /// Forge accounts whose repositories show pull request status (Phase 20), in Settings → Accounts.
     /// Empty by default: nothing is asked of a forge until an account is added for its host.
     /// Diffs inline or side by side (Phase 21), everywhere at once; switched from any diff's header.
@@ -194,6 +199,7 @@ public final class AppSettings {
         static let hotKey = "hotKey"
         static let updates = "checkForUpdates"
         static let notifications = "notifyAboutNewCommits"
+        static let failedChecks = "notifyAboutFailedChecks"
         static let forgeAccounts = "forgeAccounts"
         static let diffLayout = "diffLayout"
         static let commitMessages = "commitMessageProvider"
@@ -216,6 +222,7 @@ public final class AppSettings {
         editorID = defaults.string(forKey: Keys.editor)
         checksForUpdates = defaults.object(forKey: Keys.updates) == nil ? true : defaults.bool(forKey: Keys.updates)
         notifiesAboutNewCommits = defaults.bool(forKey: Keys.notifications)
+        notifiesAboutFailedChecks = defaults.bool(forKey: Keys.failedChecks)
         forgeAccounts = Self.loadForgeAccounts(defaults)
         diffLayout = defaults.string(forKey: Keys.diffLayout).flatMap(DiffLayout.init(rawValue:)) ?? .inline
         commitMessageProvider = defaults.string(forKey: Keys.commitMessages).flatMap(CommitMessageProviderKind.init(rawValue:))

@@ -25,10 +25,24 @@ extension AppDelegate {
         Task { await notifier.post(notification) }
     }
 
+    /// A pull request's checks started failing. Not while the popover is open: its badge shows it.
+    func checksFailed(_ failed: FailedChecks) {
+        guard settings.notifiesAboutFailedChecks, panelHost?.isOpen != true,
+              let name = popoverModel?.items.first(where: { $0.id == failed.repositoryID })?.repository.displayName
+        else { return }
+        Task { await notifier.post(failed, repository: name) }
+    }
+
     /// A click on a notification: the popover, at the repository's incoming commits.
     func show(_ click: UserNotifier.Click) {
+        if case let .web(url) = click {
+            NSWorkspace.shared.open(url)
+            return
+        }
         guard let model = popoverModel, let panelHost else { return }
         switch click {
+        case .web:
+            return
         case let .repository(id):
             guard model.items.contains(where: { $0.id == id }) else {
                 pendingClick = click // still loading; shown once the list is there

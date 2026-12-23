@@ -19,4 +19,10 @@ public extension RepositoryStore {
     func createBranch(_ id: UUID, named name: String) async throws(GitError) {
         try await perform(.createBranch, on: id) { try await $0.createBranch(name) }
     }
+
+    /// Deletes a merged local branch. Returns the short hash it pointed at.
+    @discardableResult
+    func deleteBranch(_ id: UUID, _ branch: Branch) async throws(GitError) -> String {
+        try await perform(.deleteBranch, on: id) { try await $0.deleteBranch(branch) }
+    }
 }

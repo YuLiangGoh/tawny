@@ -313,6 +313,32 @@ extension PanelMenuBarHost: PopoverHost {
         }
     }
 
+    func confirmUndoCommit(subject: String) async -> Bool {
+        presentModal {
+            let alert = NSAlert.tawny()
+            alert.messageText = "Undo the last commit?"
+            alert.informativeText = "The changes in “\(subject)” become uncommitted again, and its message goes back "
+                + "to the commit field. Your files stay as they are."
+            alert.addButton(withTitle: "Undo Commit")
+            alert.addButton(withTitle: "Cancel")
+            return alert.runModal() == .alertFirstButtonReturn
+        }
+    }
+
+    func confirmDeleteBranch(name: String) async -> Bool {
+        presentModal {
+            let alert = NSAlert.tawny()
+            alert.alertStyle = .warning
+            alert.messageText = "Delete the branch “\(name)”?"
+            alert.informativeText = "Only the branch on this Mac is deleted, not the one on the remote. "
+                + "Git refuses if it has commits that aren’t merged."
+            alert.addButton(withTitle: "Delete Branch")
+            alert.addButton(withTitle: "Cancel")
+            alert.buttons.first?.hasDestructiveAction = true
+            return alert.runModal() == .alertFirstButtonReturn
+        }
+    }
+
     func promptStashMessage() async -> String? {
         presentModal {
             let alert = NSAlert.tawny()

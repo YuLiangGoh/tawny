@@ -79,7 +79,7 @@ struct GeneralPane: View {
     }
 }
 
-/// "Notify about new commits on remotes" (Phase 17), off by default. Turning it on asks macOS for
+/// New commits on remotes (Phase 17) and failed checks, both off by default. Turning one on asks macOS for
 /// permission; if macOS says no, it turns back off and says where to allow it.
 struct NotificationsSection: View {
     @Bindable var settings: AppSettings
@@ -93,6 +93,12 @@ struct NotificationsSection: View {
                 isOn: Binding(get: { settings.notifiesAboutNewCommits }, set: { set($0) })
             )
             .accessibilityIdentifier("notify-new-commits")
+            Toggle(
+                "Notify when a pull request’s checks fail",
+                isOn: Binding(get: { settings.notifiesAboutFailedChecks }, set: { setFailedChecks($0) })
+            )
+            .disabled(!hasAccount && !settings.notifiesAboutFailedChecks)
+            .accessibilityIdentifier("notify-failed-checks")
             if isBlocked {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Notifications for Tawny are off in macOS. Allow them in System Settings, then turn this on.")
@@ -108,13 +114,22 @@ struct NotificationsSection: View {
             Text("Notifications")
         } footer: {
             Text("""
-            When a background fetch finds commits you haven’t pulled. Not while Tawny is open. A group can \
-            turn this on or off for its repositories in Repositories.
+            New commits are ones a background fetch finds that you haven’t pulled; a group can turn this on or \
+            off for its repositories in Repositories. Checks are for each repository’s current branch\
+            \(hasAccount ? "" : ", and need an account in Accounts"). Neither shows while Tawny is open.
             """)
             .foregroundStyle(TawnyColor.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
         }
         .task { await check() }
+    }
+
+    private var hasAccount: Bool {
+        settings.forgeAccounts.contains(where: \.isEnabled)
+    }
+
+    private func setFailedChecks(_ isOn: Bool) {
+        Task { isBlocked = await settings.setNotifiesAboutFailedChecks(isOn, permissions: permissions) }
     }
 
     private func set(_ isOn: Bool) {

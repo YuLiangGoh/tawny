@@ -53,6 +53,12 @@ public struct GitError: Error, Sendable, Equatable {
         case hookFailed
         /// A merge commit can't be reverted without choosing which parent to keep (`git revert -m`).
         case cannotRevertMerge
+        /// Undo Last Commit can't take this commit back.
+        case cannotUndoCommit(UndoBlocker)
+        /// `git branch -d` on a branch with commits that aren't merged anywhere else.
+        case branchNotMerged
+        /// The branch is checked out in another worktree.
+        case branchInUse
         /// Branch name failed `git check-ref-format --branch`.
         case invalidBranchName
         /// `git switch -c` when a branch with that name already exists.
@@ -72,6 +78,17 @@ public struct GitError: Error, Sendable, Equatable {
         case timedOut
         case cancelled
         case unknown
+    }
+
+    /// Why Undo Last Commit refuses.
+    public enum UndoBlocker: Sendable, Equatable {
+        /// A remote has the commit, so others may too.
+        case pushed
+        case merge
+        /// There's nothing before it to go back to.
+        case firstCommit
+        /// Another commit was made since the user was asked.
+        case moved
     }
 
     public let kind: Kind
@@ -144,6 +161,8 @@ public enum GitErrorClassifier {
         ]),
         (.operationInProgress(.rebase), ["rebase in progress", "It seems that there is already a rebase"]),
         (.operationInProgress(.cherryPick), ["cherry-pick is already in progress"]),
+        (.branchNotMerged, ["is not fully merged"]),
+        (.branchInUse, ["checked out at", "used by worktree at"]),
         (.invalidBranchName, ["is not a valid branch name"]),
         (.branchAlreadyExists, ["a branch named"]),
         (.stashNotFound, ["is not a valid reference", "No stash entries found"]),

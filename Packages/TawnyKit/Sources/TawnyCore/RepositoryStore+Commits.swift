@@ -34,6 +34,17 @@ public extension RepositoryStore {
         try await perform(.revert, on: id) { try await $0.revert(hash) }
     }
 
+    /// The commit Undo Last Commit would take back, or why it can't.
+    func undoableCommit(_ id: UUID) async throws(GitError) -> Commit {
+        guard let monitor = monitors[id] else { throw GitError(kind: .pathMissing) }
+        return try await monitor.perform { try await $0.undoableCommit() }
+    }
+
+    /// Takes back the last commit, keeping its changes. Returns its message.
+    func undoLastCommit(_ id: UUID, hash: String) async throws(GitError) -> String {
+        try await perform(.undoCommit, on: id) { try await $0.undoLastCommit(hash) }
+    }
+
     /// Commits on `@{upstream}` that aren't in `HEAD` yet, cached per upstream commit.
     func incoming(_ id: UUID, limit: Int = 20) async throws(GitError) -> RepoIncoming {
         guard let monitor = monitors[id] else { throw GitError(kind: .pathMissing) }

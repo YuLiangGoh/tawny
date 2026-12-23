@@ -31,20 +31,28 @@ public enum GitRunnerError: Error, Equatable, Sendable {
 ///   and no editor (`GIT_EDITOR=:`), so a merge commit during pull can't hang;
 /// - parses in a stable locale: `LC_ALL=C`;
 /// - has a timeout, and terminates git and its children (e.g. `ssh`) if it is exceeded
-///   or the task is cancelled.
+///   or the task is cancelled;
+/// - finds hooks' programs as Terminal does, when given a `shellPath`.
 public struct GitRunner: Sendable {
     public let executableURL: URL
     public let baseEnvironment: [String: String]
+    /// The login shell's `PATH`. `nil` keeps the one in `baseEnvironment`.
+    public let shellPath: ShellPath?
 
-    public init(executableURL: URL, baseEnvironment: [String: String] = ProcessInfo.processInfo.environment) {
+    public init(
+        executableURL: URL,
+        baseEnvironment: [String: String] = ProcessInfo.processInfo.environment,
+        shellPath: ShellPath? = nil
+    ) {
         self.executableURL = executableURL
         self.baseEnvironment = baseEnvironment
+        self.shellPath = shellPath
     }
 
     /// Creates a runner using `GitLocator`, or returns `nil` when git is not installed.
-    public init?(preferredPath: String? = nil) {
+    public init?(preferredPath: String? = nil, shellPath: ShellPath? = nil) {
         guard let url = GitLocator.locate(preferredPath: preferredPath) else { return nil }
-        self.init(executableURL: url)
+        self.init(executableURL: url, shellPath: shellPath)
     }
 
     /// The environment git runs with.
@@ -58,6 +66,9 @@ public struct GitRunner: Sendable {
     public func environment(readOnly: Bool, setSSHCommand: Bool = true) -> [String: String] {
         var env = baseEnvironment
         env["LC_ALL"] = "C"
+        if let shellPath {
+            env["PATH"] = shellPath.merged(with: env["PATH"])
+        }
         env["GIT_TERMINAL_PROMPT"] = "0"
         env["GIT_EDITOR"] = ":"
         env["GIT_SEQUENCE_EDITOR"] = ":"
@@ -76,8 +87,13 @@ public struct GitRunner: Sendable {
         in directory: URL? = nil,
         readOnly: Bool = true,
         setSSHCommand: Bool = true,
-        timeout: Duration = .seconds(10)
+        timeout: Duration = .seconds(10),
+        stop: Stop? = nil
     ) async throws -> GitResult {
+        // Commands that change something may run hooks. Reading doesn't wait, so the list shows at once.
+        if !readOnly {
+            await shellPath?.wait()
+        }
         let process = Process()
         process.executableURL = executableURL
         process.arguments = arguments
@@ -86,6 +102,10 @@ public struct GitRunner: Sendable {
             process.currentDirectoryURL = directory
         }
         let handle = ProcessHandle(process)
+        if let stop {
+            try stop.interrupt.begin { handle.interrupt(stop.scope) }
+        }
+        defer { stop?.interrupt.end() }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<GitResult, Error>) in
                 // Blocking pipe reads must not run on Swift's cooperative thread pool.
@@ -103,13 +123,20 @@ public struct GitRunner: Sendable {
 
 /// Lets the timeout timer and task cancellation terminate the process safely from other threads.
 private final class ProcessHandle: @unchecked Sendable {
-    enum Reason { case timeout, cancelled }
+    enum Reason {
+        case timeout, cancelled
+        /// The user pressed Cancel. If git had finished its work by then, that still counts.
+        case interrupted
+    }
 
     private let process: Process
     private let exit: ProcessExit
     private let lock = NSLock()
     private var started = false
+    private var finished = false
     private var reason: Reason?
+    /// Cancel stopped a child (`git pull`'s fetch), and git itself was left to end by itself.
+    private var stoppedChild = false
 
     init(_ process: Process) {
         self.process = process
@@ -128,6 +155,8 @@ private final class ProcessHandle: @unchecked Sendable {
         process.standardError = stderrPipe
         process.standardInput = FileHandle.nullDevice
 
+        // Also when the launch fails, so `stopChild` doesn't keep looking.
+        defer { lock.withLock { finished = true } }
         let start = ContinuousClock.now
         do {
             try self.start()
@@ -146,6 +175,10 @@ private final class ProcessHandle: @unchecked Sendable {
         let stdout = PipeReader(stdoutPipe.fileHandleForReading)
         let stderrReader = PipeReader(stderrPipe.fileHandleForReading)
         exit.wait()
+        let stoppedChild = lock.withLock {
+            finished = true
+            return self.stoppedChild
+        }
         // Git has exited, so all it wrote is in the pipes. A child it left in the background (such as
         // auto-maintenance after a commit) can hold them open for much longer: don't wait for that.
         let drained = DispatchTime.now() + Self.drainGrace
@@ -159,7 +192,9 @@ private final class ProcessHandle: @unchecked Sendable {
             throw GitRunnerError.timedOut(after: timeout, stderr: stderr)
         case .cancelled:
             throw GitRunnerError.cancelled
-        case nil:
+        case .interrupted where process.terminationStatus != 0, nil where stoppedChild && process.terminationStatus != 0:
+            throw GitRunnerError.cancelled
+        case .interrupted, nil:
             return GitResult(
                 exitCode: process.terminationStatus,
                 stdout: stdout.data,
@@ -191,7 +226,46 @@ private final class ProcessHandle: @unchecked Sendable {
                     kill(child, SIGTERM)
                 }
                 process.terminate()
+                DispatchQueue.global().asyncAfter(deadline: .now() + Self.killGrace) { [self] in killIfRunning() }
             }
+        }
+    }
+
+    func interrupt(_ scope: GitStopScope) {
+        switch scope {
+        case .everything: terminate(reason: .interrupted)
+        case let .child(name): stopChild(name)
+        }
+    }
+
+    /// Stops `git <name>` if this git is running it. It may not have started yet, so this looks again
+    /// until git ends.
+    private func stopChild(_ name: String) {
+        let done = lock.withLock {
+            guard !finished, reason == nil else { return true }
+            guard started, process.isRunning,
+                  let child = Self.children(of: process.processIdentifier)
+                      .first(where: { ProcessArguments.subcommand(of: $0) == name })
+            else { return false }
+            stoppedChild = true
+            for pid in Self.descendants(of: child) + [child] {
+                kill(pid, SIGTERM)
+            }
+            return true
+        }
+        if !done {
+            DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(100)) { [self] in stopChild(name) }
+        }
+    }
+
+    /// Some programs ignore SIGTERM (an interactive shell does). Without this, the call would never return.
+    private func killIfRunning() {
+        lock.withLock {
+            guard process.isRunning else { return }
+            for child in Self.descendants(of: process.processIdentifier) {
+                kill(child, SIGKILL)
+            }
+            kill(process.processIdentifier, SIGKILL)
         }
     }
 }
@@ -199,19 +273,25 @@ private final class ProcessHandle: @unchecked Sendable {
 extension ProcessHandle {
     /// All descendant process IDs, deepest first.
     static func descendants(of pid: pid_t) -> [pid_t] {
+        children(of: pid).flatMap { descendants(of: $0) + [$0] }
+    }
+
+    static func children(of pid: pid_t) -> [pid_t] {
         let capacity = 64
         var children = [pid_t](repeating: 0, count: capacity)
         let bytes = proc_listchildpids(pid, &children, Int32(capacity * MemoryLayout<pid_t>.stride))
         guard bytes > 0 else { return [] }
         // proc_listchildpids returns a count of PIDs on macOS, despite the buffer size being in bytes.
         let count = min(Int(bytes), capacity)
-        return children.prefix(count).filter { $0 > 0 }.flatMap { descendants(of: $0) + [$0] }
+        return children.prefix(count).filter { $0 > 0 }
     }
 }
 
 extension ProcessHandle {
     /// How long to keep reading after git exits, for what's still in the pipes.
     static let drainGrace: DispatchTimeInterval = .seconds(2)
+    /// How long git gets to clean up (remove `index.lock`) after SIGTERM, before SIGKILL.
+    static let killGrace: DispatchTimeInterval = .seconds(5)
 }
 
 extension Duration {

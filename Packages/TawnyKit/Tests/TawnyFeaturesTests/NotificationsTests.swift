@@ -67,6 +67,23 @@ final class NotificationsTests: XCTestCase {
         XCTAssertFalse(whenOff, "nothing to report while it's off")
     }
 
+    func testFailedChecksHaveTheirOwnSetting() async {
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertFalse(settings.notifiesAboutFailedChecks)
+        let permissions = FixedNotificationPermissions()
+        let blocked = await settings.setNotifiesAboutFailedChecks(true, permissions: permissions)
+        XCTAssertFalse(blocked)
+        XCTAssertTrue(AppSettings(defaults: defaults).notifiesAboutFailedChecks)
+        XCTAssertFalse(settings.notifiesAboutNewCommits)
+
+        permissions.current = .denied
+        let blockedLater = await settings.notificationsBlocked(permissions: permissions)
+        XCTAssertTrue(blockedLater)
+        let refused = await settings.setNotifiesAboutFailedChecks(true, permissions: permissions)
+        XCTAssertTrue(refused)
+        XCTAssertFalse(settings.notifiesAboutFailedChecks)
+    }
+
     // MARK: - Clicking
 
     private func makeModel(behind: Int) async throws -> (PopoverModel, UUID) {

@@ -6,6 +6,15 @@ public enum RepoAction: String, Sendable, Equatable {
     case fetch, pull, push, commit, discard, revert, switchBranch, createBranch
     case stash, popStash, applyStash, dropStash
     case merge, abortMerge, resolveConflict
+    case undoCommit, deleteBranch
+
+    /// Whether Cancel can stop it. The others are quick, or would leave files half changed.
+    public var canCancel: Bool {
+        switch self {
+        case .fetch, .pull, .push, .commit: true
+        default: false
+        }
+    }
 }
 
 /// The live state of one repository, as the UI shows it.
@@ -18,6 +27,8 @@ public struct RepoSnapshot: Sendable, Equatable {
     /// Why the last fetch failed (auth, network…). Cleared by the next successful fetch.
     public var fetchError: GitError?
     public var busyAction: RepoAction?
+    /// Cancel was pressed, and the action hasn't ended yet.
+    public var isCancelling = false
     public var isRefreshing = false
     public var lastRefreshed: Date?
     public var lastFetched: Date?

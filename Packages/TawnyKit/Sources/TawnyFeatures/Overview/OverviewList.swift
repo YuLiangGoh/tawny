@@ -227,36 +227,10 @@ private struct RowActions: ViewModifier {
                     model.push(item.id)
                 }
             }
+            .accessibilityAction(named: "Cancel") { model.cancel(item.id) }
             .accessibilityAction(named: item.repository.isPinned ? "Unpin" : "Pin to Top") {
                 model.setPinned(item.id, !item.repository.isPinned)
             }
-    }
-}
-
-/// Which row menu items apply.
-struct RepoMenuState {
-    let item: RepoItem
-    let problem: RepoProblem?
-
-    private var isBlocked: Bool {
-        item.snapshot.busyAction != nil || item.snapshot.isChecking || item.snapshot.refreshError != nil
-    }
-
-    var canFetch: Bool {
-        !isBlocked
-    }
-
-    var canPull: Bool {
-        !isBlocked && item.snapshot.behind > 0
-    }
-
-    /// Something to push, or a branch to publish.
-    var canPush: Bool {
-        !isBlocked && (item.snapshot.ahead > 0 || item.snapshot.status?.branch.canPublish == true)
-    }
-
-    var isUnavailable: Bool {
-        problem == .unavailable
     }
 }
 
@@ -274,6 +248,10 @@ private struct RepoContextMenu: View {
             .disabled(!menu.canPull)
         Button(item.snapshot.ahead > 0 ? "Push \(item.snapshot.ahead)" : "Push", systemImage: "arrow.up") { model.push(id) }
             .disabled(!menu.canPush)
+        if let action = model.cancellableAction(item) {
+            Button(OverviewPresentation.cancelTitle(action), systemImage: "xmark.circle") { model.cancel(id) }
+                .disabled(model.isCancelling(item))
+        }
         Divider()
         Button("Open Full Graph", systemImage: "point.3.filled.connected.trianglepath.dotted") {
             model.openGraph(id)

@@ -139,11 +139,18 @@ public extension PopoverModel {
         let paths = selectedChanges(item).flatMap(\.allPaths)
         let branch = item.snapshot.status?.branch.head
         pending[id] = andPush ? .commitAndPush : PendingAction(.commit)
+        cancelledPushes.remove(id)
         Task {
-            defer { pending[id] = nil }
+            defer {
+                pending[id] = nil
+                cancelledPushes.remove(id)
+            }
             do throws(GitError) {
                 try await store.commit(id, message: message, paths: paths)
             } catch {
+                if error.kind == .cancelled {
+                    showFooter(OverviewPresentation.cancelledMessage(.commit), isSuccess: false)
+                }
                 record(.commit, error, on: id, thenPush: andPush)
                 return
             }
@@ -151,11 +158,16 @@ public extension PopoverModel {
             drafts[id]?.excluded = []
             suggestions[id] = nil
             failures[id] = nil
+            undoErrors[id] = nil
             switchErrors[id] = nil
             guard andPush else {
                 showFooter(OverviewPresentation.successMessage(
                     .commit, name: item.repository.displayName, before: item.snapshot, after: nil
                 ), isSuccess: true)
+                return
+            }
+            guard !cancelledPushes.contains(id) else {
+                showFooter("Committed to \(branch ?? "the branch"), but didn’t push.", isSuccess: true)
                 return
             }
             do throws(GitError) {
@@ -165,6 +177,9 @@ public extension PopoverModel {
                     isSuccess: true
                 )
             } catch {
+                if error.kind == .cancelled {
+                    showFooter(OverviewPresentation.cancelledMessage(.push), isSuccess: false)
+                }
                 record(.push, error, on: id)
             }
         }

@@ -4,7 +4,7 @@ import TawnyCore
 import TawnyFeatures
 import UserNotifications
 
-/// New-commit notifications through `UNUserNotificationCenter` (Phase 17).
+/// New-commit and failed-check notifications through `UNUserNotificationCenter` (Phase 17).
 ///
 /// Works for the ad-hoc signed app (spike, 2026-12-10): permission follows the bundle id, so a new
 /// release doesn't ask again. Each repository's notification replaces its previous one; a summary
@@ -15,6 +15,8 @@ final class UserNotifier: NSObject, NotificationPermissions {
     enum Click: Equatable {
         case repository(UUID)
         case repositoriesToPull
+        /// A failed pull request's page, where its checks are.
+        case web(URL)
     }
 
     var onClick: ((Click) -> Void)?
@@ -61,14 +63,6 @@ final class UserNotifier: NSObject, NotificationPermissions {
     /// Sends it, asking for permission first if Tawny never has (a group turned on while the
     /// app-wide setting was off). Does nothing if macOS says no.
     func post(_ notification: NewCommitsNotification) async {
-        var allowed = await permission()
-        if allowed == .notAsked {
-            allowed = await requestPermission()
-        }
-        guard allowed == .allowed else {
-            Self.log.debug("Not sending a notification: permission \(String(describing: allowed), privacy: .public)")
-            return
-        }
         let content = UNMutableNotificationContent()
         content.title = notification.title
         content.body = notification.body
@@ -80,6 +74,27 @@ final class UserNotifier: NSObject, NotificationPermissions {
         case .summary:
             content.userInfo = [Keys.summary: true]
             identifier = "new-commits-summary"
+        }
+        await send(content, identifier: identifier)
+    }
+
+    /// A pull request's checks failed. Each repository's replaces its previous one.
+    func post(_ failed: FailedChecks, repository: String) async {
+        let content = UNMutableNotificationContent()
+        content.title = repository
+        content.body = failed.body
+        content.userInfo = [Keys.web: failed.request.url.absoluteString]
+        await send(content, identifier: "checks-failed-\(failed.repositoryID.uuidString)")
+    }
+
+    private func send(_ content: UNNotificationContent, identifier: String) async {
+        var allowed = await permission()
+        if allowed == .notAsked {
+            allowed = await requestPermission()
+        }
+        guard allowed == .allowed else {
+            Self.log.debug("Not sending a notification: permission \(String(describing: allowed), privacy: .public)")
+            return
         }
         do {
             try await center.add(UNNotificationRequest(identifier: identifier, content: content, trigger: nil))
@@ -94,11 +109,15 @@ final class UserNotifier: NSObject, NotificationPermissions {
     nonisolated enum Keys {
         static let repository = "repository"
         static let summary = "summary"
+        static let web = "web"
     }
 
     nonisolated static func click(from userInfo: [AnyHashable: Any]) -> Click? {
         if let text = userInfo[Keys.repository] as? String, let id = UUID(uuidString: text) {
             return .repository(id)
+        }
+        if let text = userInfo[Keys.web] as? String, let url = URL(string: text), ["https", "http"].contains(url.scheme) {
+            return .web(url)
         }
         return userInfo[Keys.summary] != nil ? .repositoriesToPull : nil
     }

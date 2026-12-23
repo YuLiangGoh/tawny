@@ -54,6 +54,7 @@ public final class PopoverModel {
             if expandedID != oldValue {
                 if let oldValue {
                     switchErrors[oldValue] = nil
+                    undoErrors[oldValue] = nil
                     stashErrors[oldValue] = nil
                 }
                 if openBranchSwitcherID != nil, openBranchSwitcherID != expandedID {
@@ -91,8 +92,14 @@ public final class PopoverModel {
     public internal(set) var isCreatingBranch = false
     public var newBranchName = ""
     public internal(set) var createBranchError: GitError?
+    /// Why the open switcher's last Delete Branch… failed, shown above its list.
+    public internal(set) var deleteBranchError: SwitchFailure?
     /// A failed branch switch, shown inline at the top of the workspace without marking the row as broken.
     public internal(set) var switchErrors: [UUID: SwitchFailure] = [:]
+    /// Repositories whose Commit & Push was cancelled, so the push doesn't start.
+    var cancelledPushes: Set<UUID> = []
+    /// Why Undo Last Commit… refused, shown inline until dismissed.
+    public internal(set) var undoErrors: [UUID: GitError] = [:]
     /// Merge Into Current Branch…, shown in place of the branch switcher (Phase 22).
     public internal(set) var mergeSheet: MergeSheetModel?
     public internal(set) var mergeFocusRequests = 0
@@ -291,7 +298,9 @@ public final class PopoverModel {
                     isSuccess: true
                 )
             } catch {
-                if action != .fetch, error.kind != .cancelled {
+                if error.kind == .cancelled {
+                    showFooter(OverviewPresentation.cancelledMessage(action), isSuccess: false)
+                } else if action != .fetch {
                     failures[id] = ActionFailure(action: action, error: error)
                 }
             }

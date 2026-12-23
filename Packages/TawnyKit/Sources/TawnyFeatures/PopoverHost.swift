@@ -31,6 +31,10 @@ public protocol PopoverHost: AnyObject {
     var isSidePanelFocused: Bool { get }
     /// Asks before reverting a commit (Phase 12). `true` to revert.
     func confirmRevert(subject: String) async -> Bool
+    /// Asks before Undo Last Commit…. `true` to undo.
+    func confirmUndoCommit(subject: String) async -> Bool
+    /// Asks before deleting a local branch. `true` to delete.
+    func confirmDeleteBranch(name: String) async -> Bool
     /// Prompts for an optional message before stashing changes (Phase 15). `nil` if cancelled.
     func promptStashMessage() async -> String?
     /// Asks before dropping a stash (Phase 15). `true` to drop.
@@ -55,6 +59,14 @@ public extension PopoverHost {
     }
 
     func confirmRevert(subject _: String) async -> Bool {
+        false
+    }
+
+    func confirmUndoCommit(subject _: String) async -> Bool {
+        false
+    }
+
+    func confirmDeleteBranch(name _: String) async -> Bool {
         false
     }
 

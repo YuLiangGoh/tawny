@@ -56,7 +56,8 @@ public enum OverviewPresentation {
         case .pull: snapshot.behind > 0
         case .commit, .discard: snapshot.changedFileCount > 0
         // Shown inline (side panel for revert, workspace banner for branch switch/stash), not on the row.
-        case .revert, .switchBranch, .createBranch, .stash, .popStash, .applyStash, .dropStash, .merge: false
+        case .revert, .switchBranch, .createBranch, .stash, .popStash, .applyStash, .dropStash, .merge,
+             .undoCommit, .deleteBranch: false
         // Shown in Changes while the merge is still there to finish.
         case .abortMerge, .resolveConflict: snapshot.status?.operationInProgress == .merge
         case .fetch: true
@@ -146,7 +147,7 @@ public enum OverviewPresentation {
     public static func menuBarActivity(_ running: [RepoAction]) -> OwlActivity? {
         let shown: [RepoAction] = [
             .push, .pull, .merge, .commit, .revert, .switchBranch, .createBranch, .stash, .popStash, .applyStash, .discard,
-            .dropStash,
+            .dropStash, .undoCommit, .deleteBranch,
         ]
         return shown.first(where: running.contains)?.owlActivity
     }
@@ -293,6 +294,8 @@ extension RepoAction {
         case .merge: "Merging…"
         case .abortMerge: "Aborting merge…"
         case .resolveConflict: "Resolving…"
+        case .undoCommit: "Undoing commit…"
+        case .deleteBranch: "Deleting branch…"
         }
     }
 }
@@ -317,8 +320,8 @@ extension RepoAction {
         case .pull: .pull
         case .push: .push
         case .commit: .commit
-        case .discard, .dropStash: .discard
-        case .revert: .commit
+        case .discard, .dropStash, .deleteBranch: .discard
+        case .revert, .undoCommit: .commit
         case .switchBranch, .createBranch: .switchBranch
         case .stash, .popStash, .applyStash: .stash
         case .merge: .merge

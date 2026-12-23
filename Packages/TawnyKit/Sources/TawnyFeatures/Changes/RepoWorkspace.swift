@@ -78,6 +78,9 @@ struct WorkspaceHead: View {
         let id = item.id
         let changes = item.snapshot.status?.changes ?? []
         VStack(alignment: .leading, spacing: TawnySpace.s10) {
+            if let undoError = model.undoErrors[id] {
+                UndoFailureBanner(model: model, id: id, error: undoError)
+            }
             if let switchError = model.switchErrors[id] {
                 SwitchFailureBanner(model: model, item: item, failure: switchError)
             }

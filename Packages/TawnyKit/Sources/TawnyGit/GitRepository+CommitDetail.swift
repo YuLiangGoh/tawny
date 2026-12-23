@@ -103,7 +103,7 @@ public extension GitRepository {
             throw GitError(kind: .cannotRevertMerge, command: command)
         }
         let args = ["revert", "--no-edit", hash]
-        let result = try await git(args, readOnly: false, timeout: Self.networkTimeout, allowFailure: true)
+        let result = try await git(args, readOnly: false, allowFailure: true)
         guard result.succeeded else {
             let failure = error(for: args, result)
             let conflicted = await ((try? status())?.changes ?? []).filter { $0.kind == .conflicted }.map(\.path)
@@ -115,7 +115,7 @@ public extension GitRepository {
                     output: failure.output
                 )
             }
-            if failure.kind == .unknown, hookExists("pre-commit") || hookExists("commit-msg") {
+            if failure.kind == .unknown, await hookExists("pre-commit", "prepare-commit-msg", "commit-msg") {
                 throw GitError(kind: .hookFailed, command: args, exitCode: result.exitCode, output: failure.output)
             }
             throw failure

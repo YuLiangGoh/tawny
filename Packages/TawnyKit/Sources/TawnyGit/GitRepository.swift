@@ -11,9 +11,12 @@ public struct GitRepository: Sendable {
     public let gitDirectory: URL
     public let runner: GitRunner
 
-    /// Timeouts: local commands are quick; network commands may be slow on big repos.
+    /// Timeouts: reading is quick; network commands may be slow on big repos.
     public static let localTimeout: Duration = .seconds(15)
     public static let networkTimeout: Duration = .seconds(120)
+    /// Commands that change the repository. Hooks may run a test suite and Git LFS may download files, and
+    /// stopping Git half-way through a switch or a stash leaves the working tree half changed.
+    public static let writeTimeout: Duration = .seconds(600)
 
     public init(root: URL, gitDirectory: URL, runner: GitRunner) {
         self.root = root
@@ -106,7 +109,7 @@ public struct GitRepository: Sendable {
     /// finishes it; `paths` must then cover every change. A rebase is finished in the editor or Terminal.
     /// - Returns: The new commit's hash.
     @discardableResult
-    public func commit(message: String, paths: [String]) async throws -> String {
+    public func commit(message: String, paths: [String], interrupt: GitInterrupt? = nil) async throws -> String {
         guard !message.trimmed.isEmpty else { throw GitError(kind: .emptyMessage, command: ["commit"]) }
         let operation = operationInProgress()
         // A merge whose conflicts were all resolved to the current branch's side changes no file, but
@@ -116,7 +119,7 @@ public struct GitRepository: Sendable {
         case .rebase:
             throw GitError(kind: .operationInProgress(.rebase), command: ["commit"])
         case let operation? where operation != .bisect:
-            return try await commitAll(message: message, paths: paths, finishing: operation)
+            return try await commitAll(message: message, paths: paths, finishing: operation, interrupt: interrupt)
         default:
             break
         }
@@ -132,26 +135,43 @@ public struct GitRepository: Sendable {
         if !onDisk.isEmpty {
             try await git(["--literal-pathspecs", "add", "--all", "--"] + onDisk, readOnly: false)
         }
-        return try await runCommit(["--literal-pathspecs", "commit", "--only", "--message", message, "--"] + paths)
+        return try await runCommit(
+            ["--literal-pathspecs", "commit", "--only", "--message", message, "--"] + paths,
+            interrupt: interrupt
+        )
     }
 
     /// Commits every change, finishing a merge, cherry-pick or revert. Refuses if `paths` leaves any out,
     /// so nothing is committed that wasn't chosen.
-    private func commitAll(message: String, paths: [String], finishing operation: RepoOperation) async throws -> String {
+    private func commitAll(
+        message: String,
+        paths: [String],
+        finishing operation: RepoOperation,
+        interrupt: GitInterrupt?
+    ) async throws -> String {
         let result = try await git(["status", "--porcelain=v2", "-z", "--untracked-files=all"])
         let changed = Set(StatusParser.parse(result.stdout).changes.flatMap(\.allPaths))
         guard changed.isSubset(of: Set(paths)) else {
             throw GitError(kind: .operationInProgress(operation), command: ["commit"])
         }
         try await git(["add", "--all"], readOnly: false)
-        return try await runCommit(["commit", "--message", message])
+        return try await runCommit(["commit", "--message", message], interrupt: interrupt)
     }
 
-    private func runCommit(_ args: [String]) async throws -> String {
-        let result = try await git(args, readOnly: false, timeout: Self.networkTimeout, allowFailure: true)
+    private func runCommit(_ args: [String], interrupt: GitInterrupt?) async throws -> String {
+        let before = try await git(["rev-parse", "--verify", "--quiet", "HEAD"], allowFailure: true).output.trimmed
+        let result: GitResult
+        do {
+            result = try await git(args, readOnly: false, allowFailure: true, stop: .everything(interrupt))
+        } catch let error as GitError where error.kind == .cancelled {
+            // Cancelled too late, such as during a post-commit hook: the commit is there, so say so.
+            let after = try await git(["rev-parse", "--verify", "--quiet", "HEAD"], allowFailure: true).output.trimmed
+            guard after != before else { throw error }
+            return after
+        }
         guard result.succeeded else {
             var failure = error(for: args, result)
-            if failure.kind == .unknown, hookExists("pre-commit") || hookExists("commit-msg") {
+            if failure.kind == .unknown, await hookExists("pre-commit", "prepare-commit-msg", "commit-msg") {
                 failure = GitError(kind: .hookFailed, command: args, exitCode: result.exitCode, output: failure.output)
             }
             throw failure
@@ -161,24 +181,49 @@ public struct GitRepository: Sendable {
 
     /// Pushes the current branch. Without an upstream, pushes to `origin` (or the only remote)
     /// and sets it as upstream.
-    public func push() async throws {
+    public func push(interrupt: GitInterrupt? = nil) async throws {
         let branch = try await status().branch
         if branch.isDetached {
             throw GitError(kind: .noUpstream, command: ["push"])
         }
-        if branch.hasUpstream {
-            try await git(["push"], readOnly: false, network: true)
-        } else {
-            let remote = try await defaultRemote()
-            try await git(["push", "--set-upstream", remote, "HEAD"], readOnly: false, network: true)
+        var args = ["push"]
+        if !branch.hasUpstream {
+            args += try await ["--set-upstream", defaultRemote(), "HEAD"]
+        }
+        // Git LFS uploads its files from this hook, and others run tests.
+        let hasHook = await hookExists("pre-push")
+        let result = try await git(
+            args, readOnly: false, network: true, timeout: hasHook ? Self.writeTimeout : nil, allowFailure: true,
+            stop: .everything(interrupt)
+        )
+        guard result.succeeded else {
+            let failure = error(for: args, result)
+            if failure.kind == .unknown, hasHook {
+                throw GitError(kind: .hookFailed, command: args, exitCode: result.exitCode, output: failure.output)
+            }
+            throw failure
         }
     }
 
     /// Fetches and integrates the upstream using the user's own `pull` settings (merge, rebase, ff-only).
-    public func pull() async throws {
+    ///
+    /// Cancelling stops only the download. Once Git changes files, it's left to finish.
+    public func pull(interrupt: GitInterrupt? = nil) async throws {
         guard try await status().branch.hasUpstream else { throw GitError(kind: .noUpstream, command: ["pull"]) }
         let args = ["pull"]
-        let result = try await git(args, readOnly: false, network: true, allowFailure: true)
+        // Git LFS installs this hook, and downloads its files during a pull.
+        let timeout = await hookExists("post-merge") ? Self.writeTimeout : nil
+        let result: GitResult
+        do {
+            result = try await git(
+                args, readOnly: false, network: true, timeout: timeout, allowFailure: true, stop: .child("fetch", interrupt)
+            )
+        } catch let error as GitError where error.kind == .cancelled {
+            // The download finished just as it was cancelled, and the merge then stopped on conflicts.
+            let conflicted = await ((try? status())?.changes ?? []).filter { $0.kind == .conflicted }.map(\.path)
+            guard conflicted.isEmpty else { throw GitError(kind: .mergeConflict(paths: conflicted), command: args) }
+            throw error
+        }
         guard result.succeeded else {
             let failure = error(for: args, result)
             // Whatever git said, unresolved files mean the pull stopped on conflicts.
@@ -197,8 +242,8 @@ public struct GitRepository: Sendable {
     }
 
     /// Updates remote-tracking branches without touching the working tree.
-    public func fetch() async throws {
-        try await git(["fetch", "--prune"], readOnly: false, network: true)
+    public func fetch(interrupt: GitInterrupt? = nil) async throws {
+        try await git(["fetch", "--prune"], readOnly: false, network: true, stop: .everything(interrupt))
     }
 
     /// Throws away local changes. Files that only exist locally (untracked or newly added)

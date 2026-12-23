@@ -75,6 +75,8 @@ public final class RepositoryStore {
     @ObservationIgnored private let autoFetchTick: Duration
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored var monitors: [UUID: RepositoryMonitor] = [:]
+    /// How to cancel the action each repository is running.
+    @ObservationIgnored var interrupts: [UUID: GitInterrupt] = [:]
     @ObservationIgnored var watchers: [UUID: FileWatcher] = [:]
     @ObservationIgnored private var autoFetchTask: Task<Void, Never>?
     @ObservationIgnored private(set) var isStarted = false
@@ -212,7 +214,7 @@ public final class RepositoryStore {
     /// until the next successful fetch.
     public func fetch(_ id: UUID) async throws(GitError) {
         do {
-            try await perform(.fetch, on: id) { try await $0.fetch() }
+            try await performCancellable(.fetch, on: id) { try await $0.fetch(interrupt: $1) }
             update(id) { $0.fetchError = nil }
         } catch {
             if error.kind != .cancelled {
@@ -225,18 +227,20 @@ public final class RepositoryStore {
     }
 
     public func pull(_ id: UUID) async throws(GitError) {
-        try await perform(.pull, on: id) { try await $0.pull() }
+        try await performCancellable(.pull, on: id) { try await $0.pull(interrupt: $1) }
     }
 
     public func push(_ id: UUID) async throws(GitError) {
-        try await perform(.push, on: id) { try await $0.push() }
+        try await performCancellable(.push, on: id) { try await $0.push(interrupt: $1) }
         onPushed?(id)
     }
 
     /// Commits exactly `paths`. Returns the new commit's hash.
     @discardableResult
     public func commit(_ id: UUID, message: String, paths: [String]) async throws(GitError) -> String {
-        try await perform(.commit, on: id) { try await $0.commit(message: message, paths: paths) }
+        try await performCancellable(.commit, on: id) {
+            try await $0.commit(message: message, paths: paths, interrupt: $1)
+        }
     }
 
     public func discard(_ id: UUID, changes: [FileChange]) async throws(GitError) {

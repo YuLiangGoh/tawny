@@ -19,6 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     var settingsDefaults: UserDefaults = .standard
     private(set) var settings = AppSettings()
     private var loginItem: LoginItem = AppLoginItem()
+    /// Asked once per launch, so hooks and Git LFS find the same programs as in Terminal.
+    private let shellPath = ShellPath()
     let notifier = UserNotifier()
     /// A notification clicked before the repositories had loaded (it launched Tawny).
     var pendingClick: UserNotifier.Click?
@@ -46,7 +48,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         #endif
         NSApp.appearance = settings.appearance.appearance
-        let store = GitRunner(preferredPath: settings.gitPath).map { RepositoryStore(runner: $0, persistence: repositoryList()) }
+        let store = GitRunner(preferredPath: settings.gitPath, shellPath: shellPath)
+            .map { RepositoryStore(runner: $0, persistence: repositoryList()) }
         let model = makeModel(store)
         popoverModel = model
         let host = PanelMenuBarHost(
@@ -140,8 +143,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let store {
             let pullRequests = makePullRequests(store)
             store.onPushed = { [weak pullRequests] id in
+                pullRequests?.failedChecks.pushed(id)
                 Task { await pullRequests?.refresh([id], force: true) }
             }
+            pullRequests.failedChecks.isOn = settings.notifiesAboutFailedChecks
+            pullRequests.failedChecks.onFailed = { [weak self] failed in self?.checksFailed(failed) }
             model.pullRequests = pullRequests
         }
         model.commitMessages = makeCommitMessages()
@@ -150,16 +156,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Settings
 
-    /// Applies a change made in Settings straight away (spec 9).
-    private func apply(_ change: AppSettings.Change) {
+    /// Applies a change made in Settings straight away (spec 9). One case per setting.
+    private func apply(_ change: AppSettings.Change) { // swiftlint:disable:this cyclomatic_complexity
         let store = popoverModel?.store
         switch change {
         case .appearance:
             // Views keep their state: filters, the expanded repository and typed messages survive.
             NSApp.appearance = settings.appearance.appearance
-        case .transparency, .menuBar, .editor, .notifications:
-            // Read live by the popover, the menu bar item and Open in…; notifications when a background fetch finishes.
+        case .transparency, .menuBar, .editor:
+            // Read live by the popover, the menu bar item and Open in….
             break
+        case .notifications:
+            // New commits read it live, when a background fetch finishes.
+            popoverModel?.pullRequests?.failedChecks.isOn = settings.notifiesAboutFailedChecks
         case .autoFetch:
             store?.autoFetchInterval = settings.autoFetchInterval
         case .fileWatching:
@@ -180,16 +189,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// The daily update check, unless it's off in Settings. Demo runs (UI tests) never check.
-    private var checksForUpdatesAutomatically: Bool {
-        #if DEBUG
-            if UserDefaults.standard.string(forKey: "TawnyDemo") != nil {
-                return false
-            }
-        #endif
-        return settings.checksForUpdates
-    }
-
     /// The popover's shortcut, off while Settings records a new one.
     private func registerHotKey() {
         hotKey = nil
@@ -207,7 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Switches every repository to the `git` chosen in Settings. If Tawny started without finding
     /// Git, this is where the repository list first appears.
     private func useGit() {
-        guard let runner = GitRunner(preferredPath: settings.gitPath) else { return }
+        guard let runner = GitRunner(preferredPath: settings.gitPath, shellPath: shellPath) else { return }
         if let store = popoverModel?.store {
             Task { await store.useGit(runner) }
             return
@@ -226,13 +225,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showSettings()
         }
         Task { await store.start() }
-    }
-
-    private func repositoryList() -> RepositoryPersistence {
-        if let path = UserDefaults.standard.string(forKey: "TawnyRepositoriesFile") {
-            return RepositoryPersistence(fileURL: URL(fileURLWithPath: path))
-        }
-        return .standard
     }
 
     private func startMonitoring(_ store: RepositoryStore?) async {
@@ -308,6 +300,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 private extension AppDelegate {
+    /// The daily update check, unless it's off in Settings. Demo runs (UI tests) never check.
+    var checksForUpdatesAutomatically: Bool {
+        #if DEBUG
+            if UserDefaults.standard.string(forKey: "TawnyDemo") != nil {
+                return false
+            }
+        #endif
+        return settings.checksForUpdates
+    }
+
+    func repositoryList() -> RepositoryPersistence {
+        if let path = UserDefaults.standard.string(forKey: "TawnyRepositoriesFile") {
+            return RepositoryPersistence(fileURL: URL(fileURLWithPath: path))
+        }
+        return .standard
+    }
+
     /// Opens Settings as a plain window we own. Closing it shows the popover again.
     ///
     /// Opening the SwiftUI `Settings` scene from AppKit code in a menu-bar-only app is unreliable

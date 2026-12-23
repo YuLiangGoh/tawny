@@ -106,9 +106,17 @@ extension GitRepository {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
 
-    func hookExists(_ name: String) -> Bool {
-        // Honours the default hooks folder; a custom core.hooksPath falls back to "unknown".
-        FileManager.default.isExecutableFile(atPath: gitDirectory.appendingPathComponent("hooks/\(name)").path)
+    /// Whether Git would run any of these hooks. `--git-path` knows about `core.hooksPath` (Husky and
+    /// lefthook set it) and about worktrees, which share the main repository's hooks.
+    func hookExists(_ names: String...) async -> Bool {
+        for name in names {
+            guard let result = try? await git(["rev-parse", "--git-path", "hooks/\(name)"]) else { continue }
+            let hook = URL(fileURLWithPath: result.output.trimmed, relativeTo: root)
+            if FileManager.default.isExecutableFile(atPath: hook.path) {
+                return true
+            }
+        }
+        return false
     }
 
     /// Whether the repository (or the user's global config) sets its own ssh command,
@@ -124,15 +132,18 @@ extension GitRepository {
         readOnly: Bool = true,
         network: Bool = false,
         timeout: Duration? = nil,
-        allowFailure: Bool = false
+        allowFailure: Bool = false,
+        stop: GitRunner.Stop? = nil
     ) async throws -> GitResult {
         guard FileManager.default.fileExists(atPath: root.path) else {
             throw GitError(kind: .pathMissing, command: args)
         }
         let setSSHCommand = await network ? !hasCustomSSHCommand() : true
-        let timeout = timeout ?? (network ? Self.networkTimeout : Self.localTimeout)
+        let timeout = timeout ?? (network ? Self.networkTimeout : readOnly ? Self.localTimeout : Self.writeTimeout)
         let result = try await Self.mapRunnerErrors(args) {
-            try await runner.run(args, in: root, readOnly: readOnly, setSSHCommand: setSSHCommand, timeout: timeout)
+            try await runner.run(
+                args, in: root, readOnly: readOnly, setSSHCommand: setSSHCommand, timeout: timeout, stop: stop
+            )
         }
         if !result.succeeded, !allowFailure {
             throw error(for: args, result)

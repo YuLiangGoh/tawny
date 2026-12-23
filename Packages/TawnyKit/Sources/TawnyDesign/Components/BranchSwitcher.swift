@@ -171,6 +171,8 @@ public struct BranchRow: View {
     let onSelect: () -> Void
     /// "Merge “x” into main…" (Phase 22): the context menu, ⌥-click and ⌥↩. `nil` for the current branch.
     let merge: (title: String, action: () -> Void)?
+    /// Delete Branch…: the context menu and ⌫. `nil` for the current branch and remote ones.
+    let delete: (() -> Void)?
 
     @Environment(\.tawnyForcedInteraction) private var forced
     @FocusState private var isFocused: Bool
@@ -180,10 +182,12 @@ public struct BranchRow: View {
     public init(
         _ model: BranchRowModel,
         merge: (title: String, action: () -> Void)? = nil,
+        delete: (() -> Void)? = nil,
         onSelect: @escaping () -> Void = {}
     ) {
         self.model = model
         self.merge = merge
+        self.delete = delete
         self.onSelect = onSelect
     }
 
@@ -252,12 +256,17 @@ public struct BranchRow: View {
             if let merge {
                 Button(merge.title, systemImage: "arrow.triangle.merge", action: merge.action)
             }
+            if let delete {
+                Divider()
+                Button("Delete Branch…", systemImage: "trash", role: .destructive, action: delete)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(model.accessibilityLabel)
         .accessibilityAddTraits(model.isCurrent ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default, onSelect)
         .modifier(MergeAccessibilityAction(merge: merge))
+        .modifier(DeleteAccessibilityAction(delete: delete))
         .focusable()
         .focused($isFocused)
         .focusEffectDisabled()
@@ -270,6 +279,23 @@ public struct BranchRow: View {
             return .handled
         }
         .onKeyPress(.space) { onSelect(); return .handled }
+        .onKeyPress(.delete) {
+            guard let delete else { return .ignored }
+            delete()
+            return .handled
+        }
+    }
+
+    private struct DeleteAccessibilityAction: ViewModifier {
+        let delete: (() -> Void)?
+
+        func body(content: Content) -> some View {
+            if let delete {
+                content.accessibilityAction(named: Text("Delete Branch…"), delete)
+            } else {
+                content
+            }
+        }
     }
 
     /// VoiceOver's actions menu offers the merge too.

@@ -21,7 +21,8 @@ public struct PullRequestTarget: Sendable, Equatable, Hashable {
 /// and menus.
 ///
 /// Off until an account is added in Settings → Accounts, and only for its host. Asked on popover open (at most once a
-/// minute per repository and branch), after a push, and with each auto-fetch round; never otherwise.
+/// minute per repository and branch), after a push, with each auto-fetch round, and while `failedChecks`
+/// waits for running checks; never otherwise.
 /// A failure stays here and in Settings, and never stands in the way of Git.
 @MainActor
 @Observable
@@ -109,6 +110,9 @@ public final class PullRequestStore {
         return status
     }
 
+    /// For "Notify when checks fail" in Settings.
+    @ObservationIgnored public let failedChecks: FailedChecksWatcher
+
     /// SSH for the accounts' hosts in Settings. Demo runs swap in one that never touches `~/.ssh`.
     @ObservationIgnored public var ssh = SSHSetup()
     /// The repository's current branch, on one of the given accounts' hosts.
@@ -128,12 +132,15 @@ public final class PullRequestStore {
         client: ForgeClient,
         tokens: ForgeTokenProvider,
         now: @escaping @Sendable () -> Date = Date.init,
+        failedChecks: FailedChecksWatcher? = nil,
         target: @escaping TargetLookup
     ) {
         self.client = client
         tokenProvider = tokens
         self.now = now
         self.target = target
+        self.failedChecks = failedChecks ?? FailedChecksWatcher(now: now)
+        self.failedChecks.refresh = { [weak self] ids in await self?.refresh(ids, force: true) }
     }
 
     /// A store asking about `repositories`' current branches, on the remote their branch tracks.
@@ -163,11 +170,6 @@ public final class PullRequestStore {
         return PullRequestTarget(repository: repository, branch: upstream ?? head, isPushed: upstream != nil)
     }
 
-    /// The status to show for a repository, when its host is on.
-    public func status(for id: UUID) -> Status? {
-        statuses[id]
-    }
-
     // MARK: - Refreshing
 
     /// Asks the forge about each repository's branch, at most `concurrency` at a time. Without `force`,
@@ -190,6 +192,7 @@ public final class PullRequestStore {
         defer { inFlight.remove(id) }
         guard let target = await target(id, enabledAccounts), let account = account(for: target.repository) else {
             statuses[id] = nil
+            failedChecks.forget(id)
             return
         }
         let previous = statuses[id]
@@ -249,6 +252,9 @@ public final class PullRequestStore {
             hostErrors[account.id] = error
         }
         statuses[id] = Status(target: target, state: state, checkedAt: now())
+        if case let .loaded(lookup) = state {
+            failedChecks.answered(id, target: target, lookup: lookup)
+        }
     }
 
     /// Errors about the account or the connection rather than one repository.
@@ -257,11 +263,6 @@ public final class PullRequestStore {
         case .noToken, .tokenRejected, .ssoRequired, .rateLimited, .unreachable: true
         case .repositoryNotFound, .unexpected, .cancelled: false
         }
-    }
-
-    /// Forgets a removed repository.
-    public func forget(_ id: UUID) {
-        statuses[id] = nil
     }
 
     // MARK: - Accounts
@@ -348,5 +349,18 @@ public final class PullRequestStore {
                 statuses[id] = nil
             }
         }
+    }
+}
+
+public extension PullRequestStore {
+    /// The status to show for a repository, when its host is on.
+    func status(for id: UUID) -> Status? {
+        statuses[id]
+    }
+
+    /// Forgets a removed repository.
+    func forget(_ id: UUID) {
+        statuses[id] = nil
+        failedChecks.forget(id)
     }
 }

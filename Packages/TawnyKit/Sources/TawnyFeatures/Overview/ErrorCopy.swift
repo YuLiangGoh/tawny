@@ -37,6 +37,8 @@ public struct ErrorCopy: Equatable, Sendable {
         case .applyStash: return "Couldn’t apply stash"
         case .dropStash: return "Couldn’t drop stash"
         case .merge: return "Couldn’t merge"
+        case .undoCommit: return "Couldn’t undo the commit"
+        case .deleteBranch: return "Couldn’t delete the branch"
         case .abortMerge: return "Couldn’t abort the merge"
         case .resolveConflict: return "Couldn’t resolve the conflict"
         case nil:
@@ -123,6 +125,18 @@ public struct ErrorCopy: Equatable, Sendable {
         case .cannotRevertMerge:
             "Reverting a merge means choosing which side to keep, which Tawny leaves to Git. "
                 + "Run `git revert -m 1 <commit>` in Terminal to keep the branch it was merged into."
+        case let .cannotUndoCommit(blocker):
+            switch blocker {
+            case .pushed: "The last commit is already on the remote. Revert it from History instead."
+            case .merge: "The last commit is a merge, which Tawny can’t undo. Use Terminal instead."
+            case .firstCommit: "This is the first commit, so there’s nothing before it to go back to."
+            case .moved: "Another commit was made in the meantime, so nothing was undone."
+            }
+        case .branchNotMerged:
+            "It has commits that aren’t merged anywhere else, and deleting it would lose them. "
+                + "Merge it first, or run `git branch -D` in Terminal to delete it anyway."
+        case .branchInUse:
+            "That branch is checked out in another worktree. Switch that worktree to another branch first."
         case .invalidBranchName:
             "That branch name isn’t valid in Git. Avoid spaces, `..`, `~`, `^`, `:` and leading dashes, then try again."
         case .branchAlreadyExists:

@@ -133,6 +133,7 @@
         /// Saves the list: billing-service is pinned (it leads the push/pull tier although it's the
         /// least recent there), and the `groups` scenario puts repositories in groups.
         private static func save(_ repositories: [URL], scenario: Scenario, to persistence: RepositoryPersistence) throws {
+            try Builder.addSlowHookIfAsked(to: repositories)
             let pinned: Set<String> = [.mixed, .loading, .groups].contains(scenario) ? ["billing-service"] : []
             let groups = scenario == .groups ? demoGroups : []
             try persistence.save(

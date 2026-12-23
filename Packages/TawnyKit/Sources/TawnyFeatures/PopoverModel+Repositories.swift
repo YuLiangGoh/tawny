@@ -107,6 +107,7 @@ public extension PopoverModel {
         histories[id] = nil
         branchesByRepo[id] = nil
         switchErrors[id] = nil
+        undoErrors[id] = nil
         store.remove(id)
         return FooterMessage(text: "Removed \(item.repository.displayName) from Tawny.", isSuccess: true)
     }

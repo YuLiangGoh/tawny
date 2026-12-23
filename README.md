@@ -28,7 +28,7 @@ Tawny is a small macOS menu bar app that watches your local Git repositories. Se
 - **[SSH set up for you](#git-over-ssh)**, step by step.
 - **Stays current by itself**: it refreshes when files change and fetches in the background, and can [notify you](#notifications-and-groups) about new commits.
 
-Tawny runs your own `git`, so your SSH keys, credential helpers, hooks and `pull.rebase` settings work as they do in Terminal.
+Tawny runs your own `git`, so your SSH keys, credential helpers, hooks and `pull.rebase` settings work as they do in Terminal. It also asks your login shell for its `PATH`, so hooks find tools installed with Homebrew or nvm.
 
 ### The owl
 
@@ -79,12 +79,14 @@ To open Tawny every time you log in, turn on **Open Tawny when you log in** in S
 | ⌘F | Search repositories by name or branch |
 | ⌘B | Open or close the branch switcher |
 | ⌥-click or ⌥↩ on a branch | Merge it into the current branch |
+| ⌫ on a branch | Delete it, after confirming |
 | ⇧⌘G | Open the full graph window for the expanded repository |
 | ↑ ↓ | Move between repositories, their files and their commits |
 | Return or Space | Expand or collapse a repository; on a file or commit, show or hide its details |
 | ⌥⌘M | Suggest a commit message for the selected files |
 | ⌘↩ | Commit, from the commit message |
 | ⇧⌘↩ | Commit and push |
+| ⌘. | Cancel the commit, push, pull or fetch you started |
 | ⌘R | Refresh every repository |
 | ⌘, | Settings |
 | Esc | Go back one step, then close |
@@ -110,9 +112,11 @@ Click a commit to see its message, author and files. You can copy its hash, open
 
 ### Branches, merges and stashes
 
-Click the branch in an expanded repository, or press ⌘B, to switch or create branches. Right-click a branch there to merge it into the current one; nothing is pushed.
+Click the branch in an expanded repository, or press ⌘B, to switch or create branches. Right-click a branch there to merge it into the current one; nothing is pushed. Delete Branch… in the same menu removes a local branch once its commits are merged.
 
 If a merge stops on conflicts, Tawny lists those files first and offers Keep Ours, Keep Theirs, Mark Resolved and Abort Merge…. For anything finer, use your own editor: Tawny has no merge editor.
+
+Forgot a file, or made a typo in the message? **Undo Last Commit…** in the More menu takes back a commit you haven't pushed: its changes are uncommitted again and its message returns to the commit field.
 
 Stash changes from the More menu, and pop, apply or drop them from Changes.
 
@@ -123,6 +127,8 @@ Press ⌥⌘M in the commit field for a message in your repository's style. It's
 ### Pull request status
 
 See the current branch's pull or merge request, with its checks and reviews. Turn it on for github.com, gitlab.com, GitHub Enterprise or your own GitLab in Settings → Accounts. Tawny uses your `gh` or `glab` sign-in, or a read-only token you paste.
+
+Tawny can also notify you when that pull request's checks fail (off by default, in Settings → General). Click the notification to open the pull request.
 
 ### Git over SSH
 
@@ -144,7 +150,7 @@ Tawny connects to the network in these ways:
 
 - **Git**, to your own remotes: background fetches (change or turn them off in Settings → Git & Refresh) and the pulls and pushes you ask for.
 - **The update check**: once a day, it asks GitHub for the latest release of Tawny. Turn it off in Settings → General.
-- **Pull request status**, only if you turn it on for a site in Settings → Accounts: it asks that site about your repositories' current branches. It only reads, except when you choose Add Key, which uploads your SSH public key to your account there.
+- **Pull request status**, only if you turn it on for a site in Settings → Accounts: it asks that site about your repositories' current branches. If you also turn on the notification for failed checks, it asks once a minute while checks are running, and for five minutes after a push. It only reads, except when you choose Add Key, which uploads your SSH public key to your account there.
 - **Suggest Message with Claude**, only if you choose Claude in Settings → Commit Messages and add your own API key: each time you press Suggest Message, Tawny sends Anthropic the diff of the files selected for the commit, their paths and line counts, the branch name and the last 10 commit subjects. Nothing is sent before that. Files that look like secrets (`.env` files, keys, certificates, encrypted files, or anything marked `tawny-private` in `.gitattributes`) are never sent, not even their names; binary and generated files go as line counts only. With Apple's on-device model, nothing leaves your Mac.
 
 Your repository list and settings are stored in `~/Library/Application Support/Tawny/` and Tawny's preferences. Tawny never sees or stores your Git credentials: Git and your credential helper handle them. The only secrets Tawny keeps are a pull request token you choose to paste in Settings → Accounts and an Anthropic API key you choose to add in Settings → Commit Messages, both in your Keychain. SSH setup only changes `~/.ssh` when you click it: a new key, a block added to the end of `~/.ssh/config` (after a backup), or host keys added to `known_hosts`. A key's passphrase goes to the macOS Keychain through `ssh-add`, as Terminal would store it.

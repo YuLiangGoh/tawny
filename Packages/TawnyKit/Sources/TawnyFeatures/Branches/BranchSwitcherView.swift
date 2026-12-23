@@ -35,6 +35,9 @@ struct BranchSwitcherView: View {
     @ViewBuilder
     private func branchListContent(id: UUID) -> some View {
         branchSearchField(id: id)
+        if let failure = model.deleteBranchError {
+            DeleteBranchFailureBanner(model: model, failure: failure)
+        }
         switch model.branchesByRepo[id] {
         case nil, .loading:
             HStack(spacing: TawnySpace.s6) {
@@ -175,7 +178,8 @@ struct BranchSwitcherView: View {
         return BranchRow(
             BranchSwitcherModel.rowModel(branch, now: now),
             merge: canMerge ? (MergePresentation.menuTitle(branch.name, into: current), { model.openMerge(id, branch: branch) }) :
-                nil
+                nil,
+            delete: model.canDeleteBranch(branch, in: item) ? { model.deleteBranch(id, branch) } : nil
         ) {
             model.switchBranch(id, to: branch)
         }
@@ -264,12 +268,14 @@ struct BranchSwitcherView: View {
         .onAppear { focusNewBranchField(id) }
         .onChange(of: model.newBranchFocusRequests) { focusNewBranchField(id) }
     }
+}
 
-    private func focusBranchSearch(_ id: UUID) {
+private extension BranchSwitcherView {
+    func focusBranchSearch(_ id: UUID) {
         Task { @MainActor in focus.wrappedValue = .branchSearch(id) }
     }
 
-    private func focusNewBranchField(_ id: UUID) {
+    func focusNewBranchField(_ id: UUID) {
         Task { @MainActor in focus.wrappedValue = .newBranchName(id) }
     }
 }
@@ -350,5 +356,23 @@ struct SwitchFailureBanner: View {
             .accessibilityIdentifier("dismiss-switch-error")
         }
         .accessibilityIdentifier("switch-error")
+    }
+}
+
+/// Why Delete Branch… failed, above the switcher's list.
+private struct DeleteBranchFailureBanner: View {
+    let model: PopoverModel
+    let failure: SwitchFailure
+
+    var body: some View {
+        InlineFeedback(
+            .error,
+            title: "Couldn’t delete \(failure.target.name)",
+            message: ErrorCopy.message(failure.error, action: .deleteBranch),
+            details: failure.error.technicalDetails
+        ) {
+            TawnyButton("Dismiss", kind: .plain, size: .small) { model.dismissDeleteBranchError() }
+        }
+        .accessibilityIdentifier("delete-branch-error")
     }
 }

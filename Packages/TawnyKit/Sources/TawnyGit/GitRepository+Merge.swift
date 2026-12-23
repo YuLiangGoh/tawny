@@ -91,7 +91,7 @@ public extension GitRepository {
             args += ["-m", message]
         }
         args.append(source.ref)
-        let result = try await git(args, readOnly: false, timeout: Self.networkTimeout, allowFailure: true)
+        let result = try await git(args, readOnly: false, allowFailure: true)
         guard result.succeeded else {
             throw await mergeFailure(args, result, mode: mode, stashed: stashed)
         }
@@ -142,7 +142,7 @@ public extension GitRepository {
         }
         if mode == .fastForwardOnly, failure.kind == .divergentBranches {
             failure = GitError(kind: .notFastForward, command: args, exitCode: result.exitCode, output: failure.output)
-        } else if failure.kind == .unknown, hookExists("pre-merge-commit") || hookExists("commit-msg") {
+        } else if failure.kind == .unknown, await hookExists("pre-merge-commit", "commit-msg") {
             failure = GitError(kind: .hookFailed, command: args, exitCode: result.exitCode, output: failure.output)
         }
         return failure

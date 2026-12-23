@@ -55,18 +55,31 @@ public extension AppSettings {
     /// Turns "Notify about new commits on remotes" on or off. Turning it on asks macOS; if macOS
     /// says no, the setting goes back off. Returns whether macOS is blocking notifications.
     func setNotifiesAboutNewCommits(_ isOn: Bool, permissions: NotificationPermissions) async -> Bool {
-        notifiesAboutNewCommits = isOn
-        guard isOn else { return false }
+        await setNotifies(\.notifiesAboutNewCommits, isOn, permissions: permissions)
+    }
+
+    /// The same for "Notify when a pull request’s checks fail".
+    func setNotifiesAboutFailedChecks(_ isOn: Bool, permissions: NotificationPermissions) async -> Bool {
+        await setNotifies(\.notifiesAboutFailedChecks, isOn, permissions: permissions)
+    }
+
+    private func setNotifies(
+        _ setting: ReferenceWritableKeyPath<AppSettings, Bool>,
+        _ isOn: Bool,
+        permissions: NotificationPermissions
+    ) async -> Bool {
+        self[keyPath: setting] = isOn
+        guard isOn else { return await notificationsBlocked(permissions: permissions) }
         let allowed = await permissions.requestPermission() == .allowed
         if !allowed {
-            notifiesAboutNewCommits = false
+            self[keyPath: setting] = false
         }
         return !allowed
     }
 
-    /// On, but notifications have since been turned off for Tawny in System Settings.
+    /// One is on, but notifications have since been turned off for Tawny in System Settings.
     func notificationsBlocked(permissions: NotificationPermissions) async -> Bool {
-        guard notifiesAboutNewCommits else { return false }
+        guard notifiesAboutNewCommits || notifiesAboutFailedChecks else { return false }
         return await permissions.permission() == .denied
     }
 }
