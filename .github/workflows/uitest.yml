@@ -29,7 +29,7 @@ jobs:
       # GitHub drops a job that waits 15 minutes for a Mac, which four at once can when it's busy.
       max-parallel: 2
       matrix:
-        group: [changes, overview, settings, rest]
+        group: [rest, changes, overview, settings]
     steps:
       - uses: actions/checkout@v4
       - name: Install XcodeGen

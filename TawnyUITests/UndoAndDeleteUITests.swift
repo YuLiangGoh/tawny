@@ -94,6 +94,7 @@ final class UndoAndDeleteUITests: XCTestCase {
         app.typeText("feat/done\r")
         waitForLabel(element("footer"), "Switched to new branch feat/done.")
         tap(element("branch-button"))
+        reveal(element("branch-row-main"))
         tap(element("branch-row-main"))
         waitForLabel(element("footer"), "Switched to main.")
 
@@ -107,10 +108,20 @@ final class UndoAndDeleteUITests: XCTestCase {
         waitForLabel(element("footer"), "Deleted feat/done (was ")
     }
 
+    /// Scrolls the popover until the branch shows: infra is last, so its switcher opens partly out of
+    /// view. From the branch button, because over the branches it's their own list that scrolls.
+    private func reveal(_ row: XCUIElement) {
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "\(row)")
+        waitUntilStill(row)
+        for _ in 0 ..< 10 where !row.isHittable {
+            element("branch-button").scroll(byDeltaX: 0, deltaY: -40)
+            waitUntilStill(row)
+        }
+    }
+
     private func delete(_ branch: String) {
         let row = element("branch-row-\(branch)")
-        XCTAssertTrue(row.waitForExistence(timeout: 10))
-        waitUntilStill(row)
+        reveal(row)
         row.hover()
         row.rightClick()
         app.menuItems["Delete Branch…"].firstMatch.click()
