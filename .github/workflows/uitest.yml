@@ -1,0 +1,56 @@
+name: UI tests
+
+# The whole UI suite on GitHub's Macs, in four groups at the same time. Push a branch named uitest/…, or run it
+# by hand (Actions → UI tests → Run workflow; that needs this file on main).
+#
+# Keep it free: standard runners cost nothing in a public repository, larger ones (macos-*-large, -xlarge) do.
+# Nothing is uploaded, because artifacts count towards a storage limit. Failures are in the log and the summary.
+
+on:
+  push:
+    branches: ["uitest/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uitest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  uitest:
+    name: ${{ matrix.group }}
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [changes, overview, settings, rest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Prepare the Mac
+        run: |
+          xcodebuild -version
+          automationmodetool || true
+          system_profiler SPDisplaysDataType | grep -i resolution || true
+          # Keyboard navigation, which KeyboardUITests needs
+          defaults write -g AppleKeyboardUIMode -int 2
+      - name: Generate the project
+        run: make project
+      - name: UI tests
+        run: |
+          set -o pipefail
+          scripts/ci-uitest.sh ${{ matrix.group }} 2>&1 | tee uitest.log
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### ${{ matrix.group }}"
+            echo '```'
+            grep -E "^Test Case .* (failed|skipped)|: error: |Executed [0-9]+ test|\*\* TEST" uitest.log | sort -u | head -100 || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
