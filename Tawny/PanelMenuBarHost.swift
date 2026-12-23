@@ -350,7 +350,13 @@ extension PanelMenuBarHost: PopoverHost {
             alert.accessoryView = field
             alert.addButton(withTitle: "Stash")
             alert.addButton(withTitle: "Cancel")
+            // Laid out first, because the alert picks its own first responder when it is. macOS 26 can still
+            // leave the focus on the alert, so ask again once it's up: typing goes straight into the field.
+            alert.layout()
             alert.window.initialFirstResponder = field
+            RunLoop.main.perform(inModes: [.modalPanel]) {
+                MainActor.assumeIsolated { _ = alert.window.makeFirstResponder(field) }
+            }
             return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
         }
     }
