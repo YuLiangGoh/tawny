@@ -119,9 +119,9 @@ final class SettingsUITests: XCTestCase {
         element("settings-repo-data-pipeline").click()
         element("settings-remove").click()
         let alert = app.sheets.firstMatch.exists ? app.sheets.firstMatch : app.dialogs.firstMatch
-        XCTAssertTrue(app.buttons["Remove"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.confirmationButton("Remove").waitForExistence(timeout: 3))
         attach(alert, "remove-confirmation")
-        app.buttons["Remove"].click()
+        app.confirmationButton("Remove").click()
         waitForLabel(element("settings-repositories-message"), containing: "Removed data-pipeline from Tawny.")
         XCTAssertFalse(element("settings-repo-data-pipeline").exists)
 
@@ -315,7 +315,7 @@ final class SettingsUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 0.2)
         }
         tap(remove)
-        let confirm = app.buttons["Remove Account"].firstMatch
+        let confirm = app.confirmationButton("Remove Account")
         XCTAssertTrue(confirm.waitForExistence(timeout: 3), "removing asks first")
         confirm.click()
         XCTAssertTrue(element("account-row-github.com").waitForNonExistence(timeout: 3))

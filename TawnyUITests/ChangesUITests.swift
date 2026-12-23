@@ -134,10 +134,10 @@ final class ChangesUITests: XCTestCase {
         tap(app.menuItems["Discard Changes…"])
 
         XCTAssertTrue(app.staticTexts["Discard changes to “README.md”?"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Cancel"].exists)
+        XCTAssertTrue(app.confirmationButton("Cancel").exists)
         let dialog = app.dialogs.containing(.button, identifier: "Discard Changes").firstMatch
         attach("discard-dialog", of: dialog)
-        tap(app.buttons["Discard Changes"])
+        tap(app.confirmationButton("Discard Changes"))
         waitForLabel(element("footer"), containing: "Discarded changes to README.md.")
         XCTAssertFalse(file.exists)
         XCTAssertTrue(popover.exists, "the popover stays open behind the confirmation")

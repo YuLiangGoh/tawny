@@ -57,7 +57,7 @@ final class UndoAndDeleteUITests: XCTestCase {
 
         tap(element("repo-actions-menu"))
         app.menuItems["Undo Last Commit…"].firstMatch.click()
-        let confirm = app.buttons["Undo Commit"].firstMatch
+        let confirm = app.confirmationButton("Undo Commit")
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.click()
         waitForLabel(element("footer"), "Undid “Oops, a typo”")
@@ -114,7 +114,7 @@ final class UndoAndDeleteUITests: XCTestCase {
         row.hover()
         row.rightClick()
         app.menuItems["Delete Branch…"].firstMatch.click()
-        let confirm = app.buttons["Delete Branch"].firstMatch
+        let confirm = app.confirmationButton("Delete Branch")
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.click()
     }

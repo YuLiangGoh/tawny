@@ -75,7 +75,7 @@ final class StashesUITests: XCTestCase {
 
         // Drop… confirms first and removes the stash, closing the side panel.
         tap(element("stash-panel-drop"))
-        let dropButton = app.buttons["Drop Stash"].firstMatch
+        let dropButton = app.confirmationButton("Drop Stash")
         XCTAssertTrue(dropButton.waitForExistence(timeout: 5))
         dropButton.click()
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5))

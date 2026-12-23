@@ -192,7 +192,7 @@ final class SidePanelUITests: XCTestCase {
         readme.hover()
         readme.rightClick()
         tap(app.menuItems["Discard Changes…"])
-        tap(app.buttons["Discard Changes"])
+        tap(app.confirmationButton("Discard Changes"))
         XCTAssertTrue(diffPanel.waitForNonExistence(timeout: 10), "a file that's no longer changed closes its diff")
 
         tap(element("file-row-src/app.ts"))

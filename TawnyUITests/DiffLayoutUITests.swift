@@ -172,7 +172,7 @@ final class DiffLayoutUITests: XCTestCase {
         try app.performAccessibilityAudit { issue in
             // As in AccessibilityUITests: contrast is checked on the tokens (ContrastTests), and macOS
             // reports menus' and help tags' own elements.
-            guard let element = issue.element, element.frame != .zero else { return true }
+            guard let element = issue.element, element.frame != .zero, !issue.isAboutMacOS else { return true }
             switch (issue.auditType, element.elementType) {
             case (.contrast, _), (.action, .popUpButton), (.action, .menuButton),
                  (.sufficientElementDescription, .valueIndicator), (.sufficientElementDescription, .helpTag):

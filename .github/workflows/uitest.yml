@@ -36,7 +36,7 @@ jobs:
         run: |
           xcodebuild -version
           automationmodetool || true
-          system_profiler SPDisplaysDataType | grep -i resolution || true
+          swift scripts/ci-display.swift
           # Keyboard navigation, which KeyboardUITests needs
           defaults write -g AppleKeyboardUIMode -int 2
       - name: Generate the project

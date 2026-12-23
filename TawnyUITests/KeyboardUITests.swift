@@ -90,9 +90,12 @@ final class KeyboardUITests: XCTestCase {
         visited = []
         // Each file is two stops: its row (Space shows the diff) and its checkbox.
         tab(18)
+        // Open in… offers the first editor this Mac has; GitHub's have no VS Code.
+        let editors = ["VS Code", "Cursor", "Zed", "Sublime Text", "Xcode"]
+        XCTAssertTrue(editors.contains { visited.contains($0) }, "Tab reaches an editor: \(visited)")
         let expected = [
             "Changes, 4", "History", "Include all files in commit", "Include README.md in commit",
-            "Include src/routes/user.ts in commit", "commit-message", "repo-actions-menu", "VS Code", "Finder",
+            "Include src/routes/user.ts in commit", "commit-message", "repo-actions-menu", "Finder",
         ]
         for control in expected {
             XCTAssertTrue(visited.contains(control), "Tab reaches \(control): \(visited)")

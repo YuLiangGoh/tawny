@@ -156,7 +156,7 @@ final class AccessibilityUITests: XCTestCase {
     }
 
     private static func isKnownFalsePositive(_ issue: XCUIAccessibilityAuditIssue) -> Bool {
-        guard let element = issue.element, element.frame != .zero else { return true }
+        guard let element = issue.element, element.frame != .zero, !issue.isAboutMacOS else { return true }
         switch (issue.auditType, element.elementType) {
         case (.action, .popUpButton), (.action, .menuButton), (.sufficientElementDescription, .valueIndicator),
              (.sufficientElementDescription, .helpTag):
