@@ -1,6 +1,6 @@
 name: UI tests
 
-# The whole UI suite on GitHub's Macs, in four groups at the same time. Push a branch named uitest/…, or run it
+# The whole UI suite on GitHub's Macs, in four groups, two at a time. Push a branch named uitest/…, or run it
 # by hand (Actions → UI tests → Run workflow; that needs this file on main).
 #
 # Keep it free: standard runners cost nothing in a public repository, larger ones (macos-*-large, -xlarge) do.
@@ -26,6 +26,8 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      # GitHub drops a job that waits 15 minutes for a Mac, which four at once can when it's busy.
+      max-parallel: 2
       matrix:
         group: [changes, overview, settings, rest]
     steps:
